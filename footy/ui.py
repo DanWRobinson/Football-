@@ -18,6 +18,7 @@ SECTIONS = {
     "rankings": ("Rankings", "matches"),
     "mxsec": ("Match", "matches"),
     "value": ("Value", "bets"),
+    "accas": ("Accas", "bets"),
     "builder": ("Builder", "bets"),
     "mybets": ("My bets", "bets"),
     "fpl": ("FPL", "fpl"),
@@ -34,9 +35,9 @@ SECTIONS = {
 }
 TABS = [("today", "Today", "⌂"), ("matches", "Matches", "⚽"), ("bets", "Bets", "£"), ("fpl", "FPL", "★"),
         ("more", "More", "☰")]
-SEGMENTS = {"matches": ["matches", "rankings", "fixtures", "mxsec"], "bets": ["value", "builder", "mybets"]}
+SEGMENTS = {"matches": ["matches", "rankings", "fixtures", "mxsec"], "bets": ["value", "accas", "builder", "mybets"]}
 SEG_LABEL = {"matches": "Cards", "rankings": "Rankings", "fixtures": "Table", "mxsec": "Calc", "value": "Value",
-             "builder": "Builder", "mybets": "My bets"}
+             "accas": "Accas", "builder": "Builder", "mybets": "My bets"}
 MORE_ICONS = {"team": "📈", "props": "🎯", "tables": "📊", "regression": "🔄", "cards": "🟨", "players": "👟",
               "backtest": "🧪", "tickets": "🎟️", "data": "🗂️"}
 
@@ -172,6 +173,16 @@ MATCH_HTML = """
 <label>Stake<input id="mxStake" type="number" step="1" value="10"></label></div>
 <p id="mxEdge"></p><div class="fbar"><button class="b" id="mxTrack">Track this bet</button>
 <button class="b ghost" id="mxSlip">Add to builder</button><span class="sub" id="mxTracked"></span></div></div>
+"""
+ACCAS_HTML = """
+<p class="note">Suggested accumulators priced at <b>Bet365</b>, one leg per match, from match results and
+Over/Under 2.5 (no European games). Chances are market-adjusted, as on Value. Each leg's margin multiplies
+in an acca, so most lose value even when every leg is likely. Check your Bet365 slip; tap a leg to open its match.</p>
+<div class="form"><label>Legs<select id="acN"></select></label><label>When<select id="acWhen"></select></label>
+<label>Markets<select id="acMk"><option value="all">Results + goals</option><option value="1x2">Results only</option><option value="ou">Goals only</option></select></label>
+<label>Odds per leg<select id="acRange"><option value="1.2-2">1.20 – 2.00</option><option value="1.3-3" selected>1.30 – 3.00</option><option value="1.5-4">1.50 – 4.00</option><option value="1.01-100">Any</option></select></label>
+<label>Acca boost %<input id="acBoost" type="number" step="5" min="0" placeholder="0"></label></div>
+<div id="acOut"></div>
 """
 BUILDER_HTML = """
 <p class="note">Add selections with <b>+</b> on any match. Legs from the <b>same match</b> are priced together
@@ -367,6 +378,53 @@ function fxCard(f){const [h,d,a,o,b]=pHDA(f);const news=(f.nh||f.na)?' · <span 
    :'<p class="note">No fixtures in this window.</p>'}
  $('#rkLg').addEventListener('click',e=>{const b=e.target.closest('[data-rlg]');if(!b)return;lg=b.dataset.rlg;LS.set('rkLg',lg);chips();draw()});
  $('#rkCat').onchange=draw;$('#rkWhen').onchange=draw;chips();draw()})();
+
+/* ---------- Accas (Bet365) */
+(()=>{const out=$('#acOut');if(!out)return;
+ const B=D.value.filter(v=>v.book==='b365'&&(v.market==='1X2'||v.market==='Over/Under')&&v.price>1);
+ const P=v=>v.pb!=null?v.pb:v.p;
+ const days=[...new Set(B.map(v=>v.day))].sort((a,b)=>(fxById(B.find(v=>v.day===a).id)||{}).ko>(fxById(B.find(v=>v.day===b).id)||{}).ko?1:-1);
+ const wkd=d=>/^(Fri|Sat|Sun|Mon)/.test(d);
+ $('#acN').innerHTML=[2,3,4,5,6,8,10].map(n=>`<option value="${n}">${n}-fold</option>`).join('');
+ $('#acWhen').innerHTML='<option value="all">Next 7 days</option>'+(days.some(wkd)?'<option value="wkd">This weekend (Fri–Mon)</option>':'')+days.map(d=>`<option value="${d}">${d}</option>`).join('');
+ const ids=['acN','acWhen','acMk','acRange','acBoost'],dflt={acN:'4',acWhen:days.some(wkd)?'wkd':'all',acMk:'all',acRange:'1.3-3',acBoost:''};
+ for(const k of ids){$('#'+k).value=LS.get(k,dflt[k]);if($('#'+k).value===''&&k!=='acBoost')$('#'+k).value=dflt[k]}
+ const STY=[['safe','Safest','the most likely leg in each match, most likely first'],
+  ['bal','Balanced','legs at least 50% likely, best price against our probability first'],
+  ['val','Value only','only legs where Bet365 beats our probability']];
+ let built={};
+ function pick(style,n,pool){const by={};for(const v of pool){const e=P(v)*v.price-1;
+   if(style==='bal'&&P(v)<0.5)continue;if(style==='val'&&e<=0)continue;
+   const sc=style==='safe'?P(v):e;if(!by[v.id]||sc>by[v.id].sc)by[v.id]={v,sc}}
+  return Object.values(by).sort((a,b)=>b.sc-a.sc).slice(0,n).map(x=>x.v)}
+ function draw(){for(const k of ids)LS.set(k,$('#'+k).value);
+  const n=parseInt($('#acN').value),w=$('#acWhen').value,mk=$('#acMk').value,[lo,hi]=$('#acRange').value.split('-').map(Number),
+   boost=Math.max(parseFloat($('#acBoost').value)||0,0)/100;
+  const pool=B.filter(v=>(w==='all'||(w==='wkd'?wkd(v.day):v.day===w))&&(mk==='all'||(mk==='1x2'?v.market==='1X2':v.market==='Over/Under'))&&v.price>=lo&&v.price<=hi&&fxById(v.id)&&!(fxById(v.id).ko&&new Date(fxById(v.id).ko)<new Date()));
+  if(!pool.length){out.innerHTML='<div class="card"><p class="note">No Bet365 prices in this window yet - football-data.co.uk usually publishes them a day or two before each round.</p></div>';return}
+  const seen=new Set();let h='';built={};
+  for(const [st,title,how] of STY){const legs=pick(st,n,pool);const key=legs.map(v=>v.id+v.mkkey).sort().join();
+   if(!legs.length){h+=`<div class="card"><h2>${title}</h2><p class="note">No legs qualify (${how}).</p></div>`;continue}
+   if(seen.has(key)){h+=`<div class="card"><h2>${title}</h2><p class="note">Same legs as above.</p></div>`;continue}seen.add(key);built[st]=legs;
+   const p=legs.reduce((a,v)=>a*P(v),1),o=legs.reduce((a,v)=>a*v.price,1),ret=1+(o-1)*(1+boost),e=p*ret-1,
+    k=Math.min(Math.max(e/(ret-1),0)*0.25,0.02);
+   h+=`<div class="card"><h2>${title} <span class="sub">${legs.length}-fold</span></h2><p class="note" style="margin-top:0">${how}${legs.length<n?` - only ${legs.length} qualify`:''}.</p>`+
+    legs.map(v=>{const le=P(v)*v.price-1;return`<div class="mrow" data-fx="${v.id}" data-mk="${v.mkkey}" data-pr="${v.price}" style="cursor:pointer"><span class="l"><b>${esc(v.sel)}</b><br><span class="sub">${esc(v.match)} · ${esc(v.day)} · ${esc(D.lgnames[v.lg]||v.lg)}</span>
+     <br><span class="sub">${pc(P(v))} · fair ${fo(P(v))} · <span class="${le>0?'pos':'neg'}">${(le>0?'+':'')+(100*le).toFixed(0)}%</span>${mvTag(v.id,v.mkkey,true)?' · '+mvTag(v.id,v.mkkey,true):''}</span></span>
+     <span class="p">${v.price.toFixed(2)}</span></div>`}).join('')+
+    `<div class="kpi"><div class="mk"><span>Bet365 odds</span><b>${o.toFixed(2)}</b></div><div class="mk"><span>Chance</span><b>${pc(p)}</b></div>
+     <div class="mk"><span>Value${boost?' (boosted)':''}</span><b class="${e>0?'pos':'neg'}">${(e>0?'+':'')+(100*e).toFixed(0)}%</b></div></div>
+     <p class="note">Fair odds ${fo(p)}. ${e>0?`Quarter-Kelly stake <b>${(100*k).toFixed(1)}%</b>${gbp(k)} (capped at 2% for accas).`:`Expected to return ${(100*(1+e)).toFixed(0)}p per £1 staked${boost?'':' - a Bet365 acca boost, if offered, narrows the gap'}. Fun-money stakes only.`}</p>
+     <div class="fbar"><button class="b" data-actrack="${st}">Track at ${o.toFixed(2)}</button><button class="b ghost" data-acslip="${st}">Open in builder</button></div></div>`}
+  out.innerHTML=h}
+ out.addEventListener('click',e=>{const t=e.target.closest('[data-actrack]'),s=e.target.closest('[data-acslip]');if(!t&&!s)return;e.stopPropagation();
+  const legs=built[(t||s).dataset[t?'actrack':'acslip']];if(!legs)return;
+  if(s){LS.set('slip',legs.map(v=>({id:v.id,mk:v.mkkey})));show('builder');return}
+  const boost=Math.max(parseFloat($('#acBoost').value)||0,0)/100,o0=legs.reduce((a,v)=>a*v.price,1),o=+(1+(o0-1)*(1+boost)).toFixed(2),
+   stake=bankroll()?Math.max(+(Math.min(Math.max((legs.reduce((a,v)=>a*P(v),1)*o-1)/(o-1),0)*0.25,0.02)*bankroll()).toFixed(2),1):1;
+  const b=loadBets();b.push({legs:legs.map(v=>({id:v.id,mk:v.mkkey,label:v.sel,match:v.match,day:v.day})),label:legs.length+'-fold acca (Bet365)',day:legs[0].day,
+   match:legs.map(v=>v.match).join(', '),p:legs.reduce((a,v)=>a*P(v),1),odds:o,stake,at:new Date().toISOString()});saveBets(b);show('mybets')},true);
+ ids.forEach(k=>$('#'+k).addEventListener('input',draw));draw()})();
 
 /* ---------- Match detail / calculator */
 const mx={L:$('#mxL'),F:$('#mxF'),H:$('#mxH'),A:$('#mxA'),XH:$('#mxXH'),XA:$('#mxXA'),M:$('#mxMk'),P:$('#mxP')};
