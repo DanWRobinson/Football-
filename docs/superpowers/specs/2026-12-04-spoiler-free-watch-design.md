@@ -47,7 +47,7 @@ reach. This project replaces that with **official, licensed sources only**.
   Football** (UK highlight rights holder) is the primary highlight channel.
 - Free inputs only: YouTube **channel RSS feeds** (`youtube.com/feeds/videos.xml?channel_id=…`,
   no API key, ~15 most recent videos per channel) and the FotMob fixture/result data the repo
-  already fetches. Optional `YOUTUBE_API_KEY` (YouTube Data API v3, free quota) for back-fill.
+  already fetches. `YOUTUBE_API_KEY` (YouTube Data API v3, free quota) as the main source — see below.
 - The BetWise design system (`DESIGN.md`, tokens in `footy/ui.py`) applies to the phone page.
 
 ## Approaches considered
@@ -142,6 +142,16 @@ page renders and contains no scoreline pattern.
 
 - Approach 1; highlights for the whole PL; full replays Liverpool only; phone and Stremio; legal
   sources only (official YouTube uploads + paid replay service links).
+- **YouTube Data API is the main ingest path**: Dan has added `YOUTUBE_API_KEY` as a repo secret.
+  RSS is the fallback when the key is missing or the daily quota (10,000 units) runs out. Use
+  `playlistItems.list` on each channel's uploads playlist (1 unit/call), not `search.list`
+  (100 units), so back-filling the season and the classics fits easily in the quota.
+- **Replay service**: not chosen yet. Default: LFCTV GO, **Premier League matches only**. Set in
+  `config/watch.yaml` (`provider.name`, `provider.url`, `provider.competitions`), so it can
+  change without code.
+- **Warning before leaving**: tapping "Full replay" shows one line first, "This opens LFCTV GO,
+  which may show the score", with Continue / Cancel. In Stremio the stream's title carries the
+  same warning, because an `externalUrl` stream can't show a dialog.
 
 ## My calls (Claude), open to correction
 
