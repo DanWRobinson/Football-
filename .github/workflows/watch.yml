@@ -1,0 +1,100 @@
+name: Watch refresh
+
+# Spoiler-free highlights: picks up new official videos every 2 hours (11:23-23:23 UTC) and
+# redeploys. It starts from the last site the Daily report built, so the BetWise page,
+# ticket calendar and database download stay published.
+
+on:
+  schedule:
+    - cron: "23 11-23/2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily-report        # shared with the Daily report so the two never deploy at once
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      ready: ${{ steps.site.outputs.cache-matched-key != '' }}
+    env:
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      FOTMOB_XMAS: ${{ secrets.FOTMOB_XMAS }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: site
+        uses: actions/cache/restore@v4
+        with:
+          path: site
+          key: site-none
+          restore-keys: site-
+
+      - name: No published site yet
+        if: steps.site.outputs.cache-matched-key == ''
+        run: echo "::notice::No saved site yet - run the Daily report first. Skipping so the BetWise page isn't wiped."
+
+      - uses: actions/setup-python@v5
+        if: steps.site.outputs.cache-matched-key != ''
+        with:
+          python-version: "3.12"
+          cache: pip
+      - if: steps.site.outputs.cache-matched-key != ''
+        run: pip install -r requirements.txt
+
+      - uses: actions/cache/restore@v4
+        if: steps.site.outputs.cache-matched-key != ''
+        with:
+          path: data/watch
+          key: watch-db-none
+          restore-keys: watch-db-
+
+      - name: Build Watch page + Stremio add-on
+        if: steps.site.outputs.cache-matched-key != ''
+        run: python -m footy watch build --out site
+
+      - uses: actions/setup-node@v4
+        if: steps.site.outputs.cache-matched-key != ''
+        with:
+          node-version: "20"
+      - name: Check page in a browser
+        if: steps.site.outputs.cache-matched-key != ''
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+          NODE_PATH=$PWD/node_modules FOOTY_WATCH_PAGE=site/watch/index.html python -m pytest -q tests/test_watch_browser.py
+
+      - uses: actions/cache/save@v4
+        if: steps.site.outputs.cache-matched-key != ''
+        with:
+          path: data/watch
+          key: watch-db-${{ github.run_id }}
+      - uses: actions/cache/save@v4
+        if: steps.site.outputs.cache-matched-key != ''
+        with:
+          path: site
+          key: site-${{ github.run_id }}
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.site.outputs.cache-matched-key != ''
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

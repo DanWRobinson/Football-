@@ -27,6 +27,7 @@ jobs:
     env:
       API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       FOTMOB_XMAS: ${{ secrets.FOTMOB_XMAS }}
       # spread the slow per-match FotMob fetches over several days; finished matches stay cached
       FOTMOB_MAX_MATCHES: "70"          # current season, per competition per run
@@ -68,12 +69,27 @@ jobs:
           key: lfc-tickets-none
           restore-keys: lfc-tickets-
 
+      # spoiler-free Watch store (also refreshed every 2 hours by the "Watch refresh" workflow)
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/watch
+          key: watch-db-${{ github.run_id }}
+          restore-keys: watch-db-
+
       - name: Build report
         run: |
           python -m footy status || true
           python -m footy report --out site/index.html
           mkdir -p site/download && cp data/footy.db site/download/footy.db || true
           python -m footy tickets ics --out site/lfc-tickets.ics || true
+
+      # Watch is optional here: if it fails, publish the report without it (never block BetWise)
+      - name: Build Watch page + Stremio add-on
+        run: |
+          python -m footy watch build --out site || {
+            echo "::warning::Watch build failed - publishing without it"
+            rm -rf site/watch site/stremio
+          }
 
       # open the real page in a browser before publishing: no script errors, nothing cut off
       - uses: actions/setup-node@v4
@@ -84,6 +100,12 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.49.1
           npx playwright install --with-deps chromium
           FOOTY_PAGE=site/index.html python -m pytest -q tests/test_page_browser.py
+          if [ -f site/watch/index.html ]; then
+            FOOTY_WATCH_PAGE=site/watch/index.html python -m pytest -q tests/test_watch_browser.py || {
+              echo "::warning::Watch page failed its browser check - publishing the report without it"
+              rm -rf site/watch site/stremio
+            }
+          fi
 
       # save the data store AFTER the report: building it logs the track-record snapshots
       - uses: actions/cache/save@v4
@@ -91,6 +113,17 @@ jobs:
         with:
           path: data
           key: footy-data-${{ github.run_id }}
+
+      # the Watch refresh job redeploys from this copy of the site, so the report stays published
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: data/watch
+          key: watch-db-${{ github.run_id }}
+      - uses: actions/cache/save@v4
+        with:
+          path: site
+          key: site-${{ github.run_id }}
 
       - uses: actions/upload-pages-artifact@v3
         with:

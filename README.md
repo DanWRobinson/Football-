@@ -95,6 +95,48 @@ python -m footy tickets doctor --url <page or saved .html>   # show exactly what
   not a guarantee; `watch` gets you closer.
 - If your repo is public, so is `config/tickets.yaml`. It only holds credit counts.
 
+## Spoiler-free Watch (highlights + Liverpool replays)
+
+Catch up without seeing a score first. A phone page at **`https://<your-pages-site>/watch/`** and
+a **Stremio add-on** for the TV show the same list:
+
+| Tab | What's there |
+|---|---|
+| **Highlights** | Every Premier League game this season, by gameweek, from official YouTube uploads (Sky Sports first, the Premier League's channel as backup) |
+| **Liverpool** | Every Liverpool game in all competitions: highlights from the club's channel, plus a **Full replay on Sky Go** link for Premier League and League Cup games |
+| **Classics** | Free official full-match uploads of past Liverpool games |
+
+**How it stays spoiler-free:** titles are written from the fixture list ("Arsenal v Liverpool ·
+GW14"), never copied from YouTube. Club crests replace video thumbnails, and video lengths
+aren't shown. A band covers the YouTube player's title, and the video is closed when it ends,
+before YouTube shows other videos. Every file is checked for scorelines and words like
+"winner" or "comeback" before it's published, and the build fails rather than publish one.
+Sky Go's own pages can show results, so the page asks before opening it.
+
+Only official, licensed sources are used. Sky Go only has replays of games **Sky** showed;
+TNT's games and the Champions League aren't on it.
+
+### Setup
+
+1. **YouTube key** (free): in the Google Cloud console, enable **YouTube Data API v3**, then go to
+   **Credentials → Create credentials → API key** and restrict the key to that API. Add it on
+   GitHub as the repository secret `YOUTUBE_API_KEY`. Without a key the page still works, but
+   it only sees each channel's ~15 newest videos.
+2. **Phone:** open `https://<your-pages-site>/watch/` in Safari → Share → **Add to Home Screen**.
+3. **TV (Stremio):** on the Watch page, open **Watch on TV** and tap **open in Stremio**. Or paste
+   `https://<your-pages-site>/stremio/manifest.json` into Stremio's add-on search box and install it.
+   The add-on's three catalogues show up on Stremio's Discover page.
+
+The page is rebuilt with the Daily report, and also every 2 hours from 11:23 to 23:23 UTC by the
+**Watch refresh** workflow. Settings (channels, replay service, competitions) are in
+`config/watch.yaml`.
+
+```bash
+python -m footy watch build                # refresh + write site/watch and site/stremio
+python -m footy watch build --no-refresh   # rebuild from what's stored
+python -m footy watch doctor --days 7      # how recent videos were matched (raw titles: spoilers!)
+```
+
 ## Data sources (pluggable)
 
 | Source | Cost | Gives | Leagues |

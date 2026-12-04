@@ -1,0 +1,14 @@
+{"fixtures": {"allMatches": [
+ {"id": "4813001", "round": 14, "roundName": "14",
+  "home": {"name": "Arsenal", "id": 9825, "score": 1}, "away": {"name": "Liverpool", "id": 8650, "score": 2},
+  "status": {"utcTime": "2026-11-29T16:30:00Z", "finished": true, "started": true, "scoreStr": "1 - 2"}},
+ {"id": "4813002", "roundName": "Round 14",
+  "home": {"name": "Manchester City", "id": 8456, "score": 3}, "away": {"name": "Manchester United", "id": 10260, "score": 3},
+  "status": {"utcTime": "2026-11-30T14:00:00Z", "finished": true, "started": true, "scoreStr": "3 - 3"}},
+ {"id": "4813003", "round": 15,
+  "home": {"name": "Liverpool", "id": 8650}, "away": {"name": "Everton", "id": 8668},
+  "status": {"utcTime": "2026-12-06T15:00:00Z", "finished": false, "started": false}},
+ {"id": "4813999", "round": 13,
+  "home": {"name": "Brentford", "id": 9937}, "away": {"name": "Fulham", "id": 9879},
+  "status": {"utcTime": "2026-11-22T15:00:00Z", "finished": false, "cancelled": true}}
+]}}

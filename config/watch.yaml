@@ -1,0 +1,28 @@
+# Spoiler-free Watch page + Stremio add-on (python -m footy watch build).
+# Official sources only. Nothing here is ever shown with a score.
+
+team: Liverpool                    # full replays + classics
+
+competitions:                      # FotMob league ids
+  premier-league: {fotmob: 47, name: Premier League, highlights: true}
+  champions-league: {fotmob: 42, name: Champions League}
+  fa-cup: {fotmob: 132, name: FA Cup}
+  league-cup: {fotmob: 133, name: League Cup}
+
+# Tried in this order; first = preferred source. `channel_id` (the UC... id) means no API
+# lookup is needed and the RSS fallback works even without YOUTUBE_API_KEY.
+channels:
+  # "Sky Sports Premier League": a highlights video for every PL game, posted in the UK
+  - {handle: "@SkySportsPremierLeague", channel_id: UCNAf1k0yIjyGu3k9BwAg3lg, name: Sky Sports,
+     role: highlights, comps: [premier-league, league-cup]}
+  - {handle: "@premierleague", channel_id: UCG5qGWdu8nIRZqJ_GgDwQ-w, name: Premier League,
+     role: highlights, comps: [premier-league], note: "May not play in the UK"}
+  # Liverpool highlights in every competition + classic full matches
+  - {handle: "@LiverpoolFC", channel_id: UC9LQwHZoucFT94I2h6JOcjw, name: Liverpool FC, role: team, comps: all}
+
+provider:                          # where Liverpool full replays live (your subscription)
+  name: Sky Go
+  url: https://www.skysports.com/watch/sky-go
+  competitions: [premier-league, league-cup]
+
+season_start: "08-01"              # back-fill highlights channels to 1 Aug of the current season

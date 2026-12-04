@@ -1,0 +1,137 @@
+{
+ "built": "2026-12-04T18:00:00Z",
+ "provider": {
+  "name": "Sky Go",
+  "url": "https://www.skysports.com/watch/sky-go",
+  "warn": "This opens Sky Go, which may show the score."
+ },
+ "highlights": [
+  {
+   "gw": 14,
+   "label": "Gameweek 14",
+   "matches": [
+    {
+     "id": "bwwatch-premier-league-2",
+     "label": "Chelsea v Tottenham",
+     "sub": "Premier League · GW14 · Sun 29 Nov",
+     "ko": "2026-11-29T12:30:00Z",
+     "crest": [
+      "9825",
+      "8650"
+     ],
+     "sources": [
+      {
+       "yt": "sky00000001",
+       "name": "Sky Sports"
+      }
+     ],
+     "replay": false
+    },
+    {
+     "id": "bwwatch-premier-league-1",
+     "label": "Arsenal v Liverpool",
+     "sub": "Premier League · GW14 · Sun 29 Nov",
+     "ko": "2026-11-29T16:30:00Z",
+     "crest": [
+      "9825",
+      "8650"
+     ],
+     "sources": [
+      {
+       "yt": "sky00000001",
+       "name": "Sky Sports"
+      },
+      {
+       "yt": "pl000000001",
+       "name": "Premier League",
+       "note": "May not play in the UK"
+      }
+     ],
+     "replay": true
+    }
+   ]
+  },
+  {
+   "gw": 13,
+   "label": "Gameweek 13",
+   "matches": [
+    {
+     "id": "bwwatch-premier-league-4",
+     "label": "Wolves v Fulham",
+     "sub": "Premier League · GW14 · Sun 29 Nov",
+     "ko": "2026-11-22T15:00:00Z",
+     "crest": [
+      "9825",
+      "8650"
+     ],
+     "sources": [],
+     "replay": false
+    }
+   ]
+  }
+ ],
+ "team": {
+  "name": "Liverpool",
+  "matches": [
+   {
+    "id": "bwwatch-league-cup-8",
+    "label": "Liverpool v Crystal Palace",
+    "sub": "Premier League · GW14 · Sun 29 Nov",
+    "ko": "2026-12-02T19:45:00Z",
+    "crest": [
+     "9825",
+     "8650"
+    ],
+    "sources": [],
+    "replay": true
+   },
+   {
+    "id": "bwwatch-premier-league-1",
+    "label": "Arsenal v Liverpool",
+    "sub": "Premier League · GW14 · Sun 29 Nov",
+    "ko": "2026-11-29T16:30:00Z",
+    "crest": [
+     "9825",
+     "8650"
+    ],
+    "sources": [
+     {
+      "yt": "sky00000001",
+      "name": "Sky Sports"
+     },
+     {
+      "yt": "pl000000001",
+      "name": "Premier League",
+      "note": "May not play in the UK"
+     }
+    ],
+    "replay": true
+   },
+   {
+    "id": "bwwatch-champions-league-7",
+    "label": "Liverpool v Real Madrid",
+    "sub": "Premier League · GW14 · Sun 29 Nov",
+    "ko": "2026-11-25T20:00:00Z",
+    "crest": [
+     "9825",
+     "8650"
+    ],
+    "sources": [
+     {
+      "yt": "lfc00000001",
+      "name": "Liverpool FC"
+     }
+    ],
+    "replay": false
+   }
+  ]
+ },
+ "classics": [
+  {
+   "id": "bwwatch-c-lfc00000003-abcdef",
+   "label": "Liverpool v Everton · 2001",
+   "yt": "lfc00000003",
+   "name": "Liverpool FC"
+  }
+ ]
+}
