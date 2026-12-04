@@ -39,7 +39,9 @@ async function open(b,url,init){const p=await b.newPage({viewport:{width:375,hei
  const stub2=`window.YT={PlayerState:{ENDED:0,PLAYING:1,PAUSED:2},Player:class{constructor(el,o){this.o=o;window.__p=this;window.__made=(window.__made||0)+1}
   destroy(){window.__destroyed=(window.__destroyed||0)+1}playVideo(){window.__played=(window.__played||0)+1}mute(){window.__muted=1}unMute(){window.__muted=0}stopVideo(){}getDuration(){return window.__dur||0}getCurrentTime(){return window.__t||0}}};`;
  ({p,errs}=await open(b,url,stub2));const P=out.player={};
- await p.click('#hl .fx[data-id="bwwatch-premier-league-1"]');await p.waitForTimeout(100);
+ P.multi=await p.evaluate(()=>{const rows=[...document.querySelectorAll('#hl .fx[data-has="1"],#lfc .fx[data-has="1"]')];
+  const r=rows.find(x=>ALL[x.dataset.id].sources.length>1)||rows[0];r.dataset.pick='1';return ALL[r.dataset.id].sources.length>1});
+ await p.click('.fx[data-pick="1"]');await p.waitForTimeout(100);
  const shield=()=>p.evaluate(()=>getComputedStyle(document.querySelector('#pl .shield')).display!=='none');
  P.fs=await p.evaluate(()=>window.__p.o.playerVars.fs);P.shieldStart=await shield();
  await p.evaluate(()=>__p.o.events.onStateChange({data:1}));P.shieldPlaying=await shield();
@@ -50,11 +52,11 @@ async function open(b,url,init){const p=await b.newPage({viewport:{width:375,hei
  await p.evaluate(()=>__p.o.events.onStateChange({data:2}));
  await p.click('#pl .fsb');await p.waitForTimeout(150);P.full=await p.evaluate(()=>{const bx=document.querySelector('#pl .box');return (document.fullscreenElement===bx||bx.classList.contains('max'))&&bx.contains(document.querySelector('#pl .cover'))});
  await p.click('#pl .exitfs');await p.waitForTimeout(150);P.exited=await p.evaluate(()=>!document.fullscreenElement&&!document.querySelector('#pl .box').classList.contains('max'));
- await p.evaluate(()=>{__p.o.events.onError({data:150})});await p.waitForTimeout(50);
- P.made=await p.evaluate(()=>window.__made);P.src2=await p.evaluate(()=>!document.querySelectorAll('#pl .srcs button')[1].classList.contains('ghost'));
+ if(P.multi){await p.evaluate(()=>{__p.o.events.onError({data:150})});await p.waitForTimeout(50);
+ P.made=await p.evaluate(()=>window.__made);P.src2=await p.evaluate(()=>!document.querySelectorAll('#pl .srcs button')[1].classList.contains('ghost'))}
  await p.evaluate(()=>{__p.o.events.onError({data:150})});await p.waitForTimeout(50);
  P.errMsg=await p.evaluate(()=>document.querySelector('#msg').innerText);
- await p.click('#pl .srcs button[data-i="0"]');await p.waitForTimeout(50);
+ await p.evaluate(()=>play(0));await p.waitForTimeout(50);
  await p.evaluate(()=>{__p.o.events.onStateChange({data:1});window.__dur=100;window.__t=85});await p.waitForTimeout(1500);
  P.cutEarly=await p.evaluate(()=>document.querySelector('#pl').innerText.includes('Watched'));
  P.errs=errs;await p.close();
@@ -103,7 +105,8 @@ def test_watch_page_in_a_browser(tmp_path):
     assert P["mutedRetry"] == [1, 2, True]           # iOS refused: retry muted, offer "Sound on"
     assert P["unmuted"] == 0
     assert (P["full"], P["exited"]) == (True, True)  # our fullscreen keeps the cover
-    assert P["made"] == 2 and P["src2"] is True      # error -> next source
+    if P["multi"] or sample:
+        assert P["made"] == 2 and P["src2"] is True  # error -> next source
     assert P["errMsg"].startswith("This video won't play here")
     assert P["cutEarly"] is True                     # stops before the end screen
     assert P["coverWide"] >= 80
