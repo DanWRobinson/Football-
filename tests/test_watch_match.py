@@ -79,8 +79,8 @@ def _row(con, vid):
 
 
 def test_match_all_sets_kinds_and_clean_labels(con):
-    vids = [Video("sky00000001", "@SkySportsFootball", "Arsenal 1-2 Liverpool | Premier League Highlights", "2026-11-29T19:00:00Z"),
-            Video("sky00000002", "@SkySportsFootball", "Liverpool v Real Madrid | Highlights", "2026-11-25T23:00:00Z"),
+    vids = [Video("sky00000001", "@SkySportsPremierLeague", "Arsenal 1-2 Liverpool | Premier League Highlights", "2026-11-29T19:00:00Z"),
+            Video("sky00000002", "@SkySportsPremierLeague", "Liverpool v Real Madrid | Highlights", "2026-11-25T23:00:00Z"),
             Video("lfc00000001", "@LiverpoolFC", "Late winner! Liverpool v Real Madrid | Highlights", "2026-11-26T09:00:00Z"),
             Video("lfc00000002", "@LiverpoolFC", "Liverpool 4-3 Newcastle | Full Match | Premier League 1995/96", "2026-10-01T09:00:00Z"),
             Video("lfc00000003", "@LiverpoolFC", "Inside training", "2026-11-27T09:00:00Z")]
@@ -97,7 +97,7 @@ def test_match_all_sets_kinds_and_clean_labels(con):
 
 
 def test_unmatched_highlight_retried_when_fixture_arrives(con):
-    store.upsert_video(con, Video("sky00000009", "@SkySportsFootball", "Chelsea v Spurs | Highlights", "2026-11-30T19:00:00Z"))
+    store.upsert_video(con, Video("sky00000009", "@SkySportsPremierLeague", "Chelsea v Spurs | Highlights", "2026-11-30T19:00:00Z"))
     match_all(con, load_config())
     assert _row(con, "sky00000009")[1] is None
     store.upsert_fixture(con, F("premier-league-9", "Chelsea", "Tottenham Hotspur", "2026-11-30T16:30:00Z"))

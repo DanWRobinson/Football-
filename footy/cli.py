@@ -255,6 +255,15 @@ def cmd_dashboard(args):
     sys.exit(subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), *args.extra], env=env))
 
 
+def cmd_watch(args):
+    from .watch import build
+    if args.action == "doctor":
+        build.doctor(args.days)
+        return
+    r = build.run(args.out, refresh=not args.no_refresh, base_url=args.base_url)
+    print(f"watch: {r['fixtures']} fixtures, {r['videos']} videos, matched {r['matched']}, feeds {r['feeds']}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="footy", description=__doc__)
     ap.add_argument("--db", default=None, help="SQLite path (default data/footy.db or $FOOTY_DB)")
@@ -317,6 +326,16 @@ def main(argv=None):
     p.add_argument("--all", action="store_true", help="list: include past dates")
     p.add_argument("--out", default="site/lfc-tickets.ics", help="ics: output path")
     p.set_defaults(func=cmd_tickets)
+
+    p = sub.add_parser("watch", help="spoiler-free highlights page + Stremio add-on")
+    p.add_argument("action", nargs="?", default="build", choices=["build", "doctor"],
+                   help="build: refresh videos and write site/watch + site/stremio | "
+                        "doctor: how recent videos were matched (shows raw titles: spoilers!)")
+    p.add_argument("--out", default="site", help="build: site folder")
+    p.add_argument("--no-refresh", action="store_true", help="build: use stored fixtures/videos only")
+    p.add_argument("--base-url", default=None, help="build: public site URL (default from GITHUB_REPOSITORY)")
+    p.add_argument("--days", type=int, default=7, help="doctor: how far back")
+    p.set_defaults(func=cmd_watch)
 
     p = sub.add_parser("dashboard", help="launch the Streamlit dashboard")
     p.add_argument("extra", nargs="*")

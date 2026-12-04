@@ -109,6 +109,12 @@ def refresh_videos(con, cfg: dict, season_start_iso: str) -> dict[str, str]:
         row = con.execute("select channel_id, uploads_id, last_full_scan from channel_state where handle=?",
                           (handle,)).fetchone()
         channel_id, uploads_id, full_scan = row if row else (None, None, None)
+        if ch.get("channel_id"):   # known id: uploads playlist is UU + the rest of it, no lookup needed
+            channel_id = ch["channel_id"]
+            uploads_id = "UU" + channel_id[2:]
+            con.execute("insert into channel_state(handle, channel_id, uploads_id) values (?,?,?) "
+                        "on conflict(handle) do update set channel_id=excluded.channel_id, "
+                        "uploads_id=excluded.uploads_id", (handle, channel_id, uploads_id))
         vids, how = None, "failed"
         if api_ok:
             try:

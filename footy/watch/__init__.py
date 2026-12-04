@@ -32,7 +32,7 @@ class Fixture:
 @dataclass
 class Video:
     video_id: str
-    channel: str              # config handle, e.g. @SkySportsFootball
+    channel: str              # config handle, e.g. @SkySportsPremierLeague
     title: str                # raw YouTube title: private, never published
     published_utc: str
 

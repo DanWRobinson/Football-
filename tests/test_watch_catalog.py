@@ -24,8 +24,8 @@ def con(tmp_path):
               F("league-cup-8", "league-cup", 4, "2026-12-02T19:45:00Z", "Liverpool", "Crystal Palace")]:
         store.upsert_fixture(c, f)
     vids = [("pl000000001", "@premierleague", "Arsenal 1-2 Liverpool | Highlights", "2026-11-29T18:00:00Z", "highlights", "premier-league-1"),
-            ("sky00000001", "@SkySportsFootball", "Arsenal 1-2 Liverpool | Highlights", "2026-11-29T19:00:00Z", "highlights", "premier-league-1"),
-            ("sky00000002", "@SkySportsFootball", "Chelsea 0-3 Spurs | Highlights", "2026-11-29T15:00:00Z", "highlights", "premier-league-2"),
+            ("sky00000001", "@SkySportsPremierLeague", "Arsenal 1-2 Liverpool | Highlights", "2026-11-29T19:00:00Z", "highlights", "premier-league-1"),
+            ("sky00000002", "@SkySportsPremierLeague", "Chelsea 0-3 Spurs | Highlights", "2026-11-29T15:00:00Z", "highlights", "premier-league-2"),
             ("lfc00000001", "@LiverpoolFC", "Liverpool 2-2 Real Madrid | Highlights", "2026-11-26T09:00:00Z", "highlights", "champions-league-7"),
             ("lfc00000002", "@LiverpoolFC", "Liverpool 4-3 Newcastle | Full Match", "2026-10-01T09:00:00Z", "classic", None),
             ("lfc00000003", "@LiverpoolFC", "Liverpool 1-0 Everton | Full Match", "2026-11-01T09:00:00Z", "classic", None)]
