@@ -52,3 +52,17 @@ def test_assert_clean_tree_finds_path():
 def test_assert_clean_tree_skips_urls_ids_dates():
     assert_clean_tree({"u": "https://x.com/a-1-2", "yt": "ab3-4cd_EF1", "ko": "2026-11-29T16:30:00Z",
                        "gw": 14, "ok": True, "n": None})
+
+
+KNOWN = {"liverpool", "barcelona", "watford", "arsenal", "milan", "newcastle", "everton"}
+
+
+@pytest.mark.parametrize("title,want", [
+    ("FULL MATCH: Liverpool fightback v Barcelona 2019", "Liverpool classic · 2019"),
+    ("Full match | Liverpool v Barcelona: Anfield miracle | 2019", "Liverpool v Barcelona · 2019"),
+    ("Liverpool v Watford Firmino double | Full Match 2019", "Liverpool classic · 2019"),
+    ("Liverpool v Arsenal pens | full match 2022", "Liverpool classic · 2022"),
+    ("Liverpool v Arsenal pens | full match", None),
+])
+def test_classic_label_needs_known_clubs(title, want):
+    assert classic_label(title, "Liverpool", KNOWN) == want

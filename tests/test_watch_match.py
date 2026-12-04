@@ -103,3 +103,33 @@ def test_unmatched_highlight_retried_when_fixture_arrives(con):
     store.upsert_fixture(con, F("premier-league-9", "Chelsea", "Tottenham Hotspur", "2026-11-30T16:30:00Z"))
     match_all(con, load_config())
     assert _row(con, "sky00000009")[1] == "premier-league-9"
+
+
+@pytest.mark.parametrize("title", [
+    "Liverpool Women 2-1 Arsenal Women | WSL Highlights",
+    "Liverpool U21 v Arsenal U21 | Premier League 2 Highlights",
+    "Liverpool U18 v Arsenal U18 | Highlights",
+    "LFC Legends v Arsenal Legends | Highlights",
+    "Classic highlights: Liverpool v Arsenal 2009",
+    "Throwback | Liverpool v Arsenal | Highlights",
+    "On this day: Liverpool v Arsenal | Highlights",
+])
+def test_women_youth_and_retro_videos_never_match(con, title):
+    store.upsert_fixture(con, F("premier-league-5", "Liverpool", "Arsenal", "2026-12-01T20:00:00Z"))
+    store.upsert_video(con, Video("lfc00000099", "@LiverpoolFC", title, "2026-12-02T09:00:00Z"))
+    match_all(con, load_config())
+    kind, mid, _ = _row(con, "lfc00000099")
+    assert mid is None and kind in ("other", "classic")
+
+
+def test_retro_full_match_goes_to_classics_not_current_fixture(con):
+    store.upsert_fixture(con, F("premier-league-5", "Liverpool", "Arsenal", "2026-12-01T20:00:00Z"))
+    store.upsert_video(con, Video("lfc00000098", "@LiverpoolFC", "Classic full match: Liverpool v Arsenal 2009", "2026-12-02T09:00:00Z"))
+    match_all(con, load_config())
+    assert _row(con, "lfc00000098") == ("classic", None, "Liverpool v Arsenal · 2009")
+
+
+def test_womens_full_match_is_not_a_classic(con):
+    store.upsert_video(con, Video("lfc00000097", "@LiverpoolFC", "Full match: Liverpool Women v Everton Women 2021", "2026-10-02T09:00:00Z"))
+    match_all(con, load_config())
+    assert _row(con, "lfc00000097")[0] == "other"

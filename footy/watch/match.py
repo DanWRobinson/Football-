@@ -12,7 +12,7 @@ from functools import lru_cache
 
 from ..names import ALIASES, canonical, normalise
 from . import Fixture, store
-from .sanitise import classic_label, fixture_label
+from .sanitise import classic_label, fixture_label, known_clubs
 
 GENERIC = {"united", "city", "town", "athletic", "rovers", "county", "fc", "afc", "real", "sporting"}
 WINDOW_DAYS = 4
@@ -21,8 +21,16 @@ COMP_HINTS = [("carabao", "league-cup"), ("league cup", "league-cup"), ("efl cup
               ("ucl", "champions-league"), ("premier league", "premier-league")]
 
 
+# never the men's first team: these videos must not attach to a fixture or become classics
+NOT_FIRST_TEAM = re.compile(r"\b(women|wsl|u1[789]s?|u2[13]s?|academy|legends|premier league 2|pl2|youth|reserves)\b", re.I)
+# looking back at an old game: never a source for this season's fixture
+RETRO = re.compile(r"\b(classic|throwback|rewind|on this day|flashback|archive)\b", re.I)
+
+
 def kind_of(title: str) -> str:
     t = title.lower()
+    if NOT_FIRST_TEAM.search(t):
+        return "other"
     if re.search(r"full\s+(match|game|90)", t):
         return "full"
     if "highlights" in t:
@@ -77,11 +85,28 @@ def _mentions(title: str, team: str) -> bool:
     return bool(_spans(normalise(title), team_terms(team)))
 
 
+def _db_clubs() -> set[str]:
+    """Club keys from the BetWise database (13 leagues + Europe), when it's there."""
+    import sqlite3
+
+    from .. import config
+    if not config.DB_PATH.exists():
+        return set()
+    try:
+        con = sqlite3.connect(config.DB_PATH)
+        rows = con.execute("select distinct home from matches union select distinct away from matches").fetchall()
+        con.close()
+        return {r[0] for r in rows if r[0]}
+    except sqlite3.Error:
+        return set()
+
+
 def match_all(con, cfg: dict) -> dict[str, int]:
     fixtures = [Fixture(*r) for r in con.execute(
         "select match_id, comp, season, round, kickoff_utc, home, away, home_id, away_id from fixtures")]
     team = cfg["team"]
     team_key = canonical(team)
+    known = known_clubs([f.home for f in fixtures] + [f.away for f in fixtures]) | _db_clubs()
     channels = {c["handle"]: c for c in cfg["channels"]}
     counts: dict[str, int] = {}
     rows = con.execute("select video_id, channel, title, published_utc from videos "
@@ -96,11 +121,14 @@ def match_all(con, cfg: dict) -> dict[str, int]:
                 pool = [f for f in pool if f.comp in ch.get("comps", [])]
             if ch.get("role") == "team":
                 pool = [f for f in pool if team_key in (canonical(f.home), canonical(f.away))]
-            hit = find_fixture(title, pub, pool, comp_hint(title))
-            if hit:
+            retro = bool(RETRO.search(title))
+            hit = None if retro else find_fixture(title, pub, pool, comp_hint(title))
+            if retro and kind == "highlights":
+                kind = "other"
+            elif hit:
                 match, label = hit.match_id, fixture_label(hit)
             elif kind == "full" and _mentions(title, team):
-                label = classic_label(title, team)
+                label = classic_label(title, team, known)
                 kind = "classic" if label else "other"
         elif not ch:
             kind = "other"

@@ -10,6 +10,7 @@ import datetime as dt
 import re
 from zoneinfo import ZoneInfo
 
+from ..names import ALIASES, canonical
 from . import Fixture
 
 UK = ZoneInfo("Europe/London")
@@ -51,23 +52,37 @@ def _tidy(s: str) -> str:
     return s.strip(" :-–—!?,.")
 
 
-def classic_label(title: str, team: str) -> str | None:
+def known_clubs(extra=()) -> set[str]:
+    """Canonical club keys we trust as a label side: the alias table plus anything passed in."""
+    return set(ALIASES) | set(ALIASES.values()) | {canonical(x) for x in extra}
+
+
+def _is_club(side: str, known: set[str]) -> bool:
+    return canonical(side) in known
+
+
+def classic_label(title: str, team: str, known: set[str] | None = None) -> str | None:
+    """'Home v Away · year' only when both sides are known clubs, else 'Team classic · year'.
+
+    Editorial words ("fightback", "pens", "Firmino double") can't all be blocklisted, so a side
+    is only shown when it resolves to a club we know.
+    """
+    known = known_clubs([team]) if known is None else known | {canonical(team)}
     ym = _YEAR_RE.search(title)
     year = f" · {ym.group()}" if ym else ""
-    seg = title.split("|")[0]
+    segs = title.split("|")
+    seg = next((x for x in segs if team.lower() in x.lower()), segs[0])
     seg = _YEAR_RE.sub(" ", seg)
     seg = re.sub(r"full\s+match|full\s+game|classic|extended\s+highlights|highlights", " ", seg, flags=re.I)
     seg = re.sub(r"[()\[\]]", " ", seg)
     m = SCORE_RE.search(seg)
-    if m:
-        sides = [seg[:m.start()], seg[m.end():]]
-    else:
-        sides = re.split(r"\s+(?:v|vs\.?)\s+", seg, maxsplit=1, flags=re.I)
+    sides = [seg[:m.start()], seg[m.end():]] if m else re.split(r"\s+(?:v|vs\.?)\s+", seg, maxsplit=1, flags=re.I)
     if len(sides) == 2:
-        home, away = (_tidy(x) for x in sides)
+        home = _tidy(re.split(r":", sides[0])[-1])
+        away = _tidy(re.split(r":|\s[-–—]\s", sides[1])[0])
         label = f"{home} v {away}{year}"
-        if (home and away and team.lower() in (home + " " + away).lower()
-                and max(len(home.split()), len(away.split())) <= 4 and is_clean(label)):
+        if (home and away and canonical(team) in (canonical(home), canonical(away))
+                and _is_club(home, known) and _is_club(away, known) and is_clean(label)):
             return label
     return f"{team} classic{year}" if year else None
 
