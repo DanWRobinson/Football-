@@ -140,3 +140,10 @@ def test_exclude_by_words_or_video_id(con):
     cfg["classics"] = {**cfg["classics"], "exclude": [*cfg["classics"]["exclude"], "everton 2001", "lfc00000002"]}
     labels = [c["label"] for c in build_catalog(con, cfg, NOW)["classics"]]
     assert labels == ["1977 European Cup Final Liverpool Monchengladbach"]
+
+
+def test_classic_needs_an_opponent(con):
+    store.upsert_video(con, Video("srch0000009", "search", "x", "2014-01-01T00:00:00Z"))
+    store.set_match(con, "srch0000009", "classic", None, "August 23, 2025 - Liverpool")
+    labels = [c["label"] for c in build_catalog(con, load_config(), NOW)["classics"]]
+    assert "August 23, 2025 - Liverpool" not in labels
