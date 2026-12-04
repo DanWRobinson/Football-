@@ -32,6 +32,10 @@ CREATE TABLE IF NOT EXISTS videos (
     label         TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_videos_match ON videos(match_id);
+CREATE TABLE IF NOT EXISTS search_state (
+    query    TEXT PRIMARY KEY,
+    last_run TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS channel_state (
     handle         TEXT PRIMARY KEY,
     channel_id     TEXT,
@@ -46,6 +50,10 @@ def connect(path: Path | str | None = None) -> sqlite3.Connection:
     p.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(p)
     con.executescript(SCHEMA)
+    have = {r[1] for r in con.execute("PRAGMA table_info(videos)")}
+    for col, typ in (("source_name", "TEXT"), ("duration_s", "INTEGER")):   # added for classics search
+        if col not in have:
+            con.execute(f"ALTER TABLE videos ADD COLUMN {col} {typ}")
     return con
 
 

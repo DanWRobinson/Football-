@@ -14,7 +14,7 @@ CSS = ui.CSS + """
 .fx{display:flex;align-items:center;gap:10px}.fx .crests{display:flex;gap:4px;flex:none}
 .fx .txt{flex:1;min-width:0}.fx .txt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fx .st{font-size:12px;color:var(--muted);flex:none}.fx .st.ok{color:var(--accent);font-weight:700}
-.fx.none{cursor:default;opacity:.75}
+.fx.none{cursor:default;opacity:.75}.fx.cl .txt b{white-space:normal;overflow:visible}
 #pl{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 12px 12px}
 #pl.on{display:flex}#pl .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 #pl .hd b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -37,7 +37,7 @@ const $=(s,r=document)=>r.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']
 const KEY='bwwatch:watched';let watched=new Set();try{watched=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
 const saveW=()=>{try{localStorage.setItem(KEY,JSON.stringify([...watched]))}catch(e){}};
 const ALL={};W.highlights.forEach(g=>g.matches.forEach(m=>ALL[m.id]=m));W.team.matches.forEach(m=>ALL[m.id]=m);
-W.classics.forEach(c=>ALL[c.id]={id:c.id,label:c.label,sub:'Full match',sources:[{yt:c.yt,name:c.name}],crest:[]});
+W.classics.forEach(c=>ALL[c.id]={id:c.id,label:c.label,sub:`${c.year} · ${c.name}`,sources:[{yt:c.yt,name:c.name}],crest:[],cl:1});
 const PAL=['#0b7a55','#3563c9','#c2341f','#7b3fc2','#c27b1f','#1f8fa8','#a8326e','#4a5a1f'];
 function badge(name,id){const ini=name.split(/\s+/).filter(w=>w.length>2).map(w=>w[0]).join('').slice(0,3).toUpperCase()||name.slice(0,2).toUpperCase();
  let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;
@@ -45,11 +45,12 @@ function badge(name,id){const ini=name.split(/\s+/).filter(w=>w.length>2).map(w=
 function row(m){const has=m.sources.length>0,teams=m.label.split(' v ');
  const st=watched.has(m.id)?'<span class="st ok">✓</span>':has?'':'<span class="st">Not up yet</span>';
  const cr=(m.crest||[]).length?`<span class="crests">${badge(teams[0]||'',m.crest[0])}${badge(teams[1]||'',m.crest[1])}</span>`:'';
- return`<div class="fx${has?'':' none'}" data-id="${esc(m.id)}" data-has="${has?1:0}">${cr}<span class="txt"><b>${esc(m.label)}</b><span class="sub">${esc(m.sub)}</span></span>${st}</div>`}
+ return`<div class="fx${has?'':' none'}${m.cl?' cl':''}" data-id="${esc(m.id)}" data-has="${has?1:0}">${cr}<span class="txt"><b>${esc(m.label)}</b><span class="sub">${esc(m.sub)}</span></span>${st}</div>`}
 function render(){
  $('#hl').innerHTML=W.highlights.length?W.highlights.map(g=>`<div class="dayh">${esc(g.label)}</div>`+g.matches.map(row).join('')).join(''):'<p class="note">Nothing yet this season.</p>';
  $('#lfc').innerHTML=W.team.matches.map(row).join('')||'<p class="note">No matches yet.</p>';
- $('#cl').innerHTML=W.classics.map(c=>row(ALL[c.id])).join('')||'<p class="note">No classics found yet.</p>'}
+ let dec='';$('#cl').innerHTML=W.classics.length?'<p class="note">Old games: titles can include the score.</p>'+W.classics.map(c=>
+  (c.decade!==dec?`<div class="dayh">${esc(dec=c.decade)}</div>`:'')+row(ALL[c.id])).join(''):'<p class="note">No classics found yet.</p>'}
 function show(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));
  document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
 let player=null,cur=null,pending=null,timer=null,poll=null,apiAsked=false,srcIdx=0,playing=false,retry=null;

@@ -90,10 +90,10 @@ def test_match_all_sets_kinds_and_clean_labels(con):
     assert _row(con, "sky00000001") == ("highlights", "premier-league-1", "Arsenal v Liverpool")
     assert _row(con, "sky00000002")[1] is None            # Sky channel isn't used for the Champions League
     assert _row(con, "lfc00000001")[:2] == ("highlights", "champions-league-7")
-    assert _row(con, "lfc00000002") == ("classic", None, "Liverpool v Newcastle · 1995/96")
+    assert _row(con, "lfc00000002") == ("classic", None, "Liverpool 4-3 Newcastle | Premier League 1995/96")
     assert _row(con, "lfc00000003")[0] == "other"
     assert counts["highlights"] == 2 and counts["classic"] == 1
-    assert all(is_clean(l) for (l,) in con.execute("select label from videos where label is not null"))
+    assert all(is_clean(l) for (l,) in con.execute("select label from videos where label is not null and kind != 'classic'"))
 
 
 def test_unmatched_highlight_retried_when_fixture_arrives(con):
@@ -126,10 +126,41 @@ def test_retro_full_match_goes_to_classics_not_current_fixture(con):
     store.upsert_fixture(con, F("premier-league-5", "Liverpool", "Arsenal", "2026-12-01T20:00:00Z"))
     store.upsert_video(con, Video("lfc00000098", "@LiverpoolFC", "Classic full match: Liverpool v Arsenal 2009", "2026-12-02T09:00:00Z"))
     match_all(con, load_config())
-    assert _row(con, "lfc00000098") == ("classic", None, "Liverpool v Arsenal · 2009")
+    assert _row(con, "lfc00000098") == ("classic", None, "Liverpool v Arsenal 2009")
 
 
 def test_womens_full_match_is_not_a_classic(con):
     store.upsert_video(con, Video("lfc00000097", "@LiverpoolFC", "Full match: Liverpool Women v Everton Women 2021", "2026-10-02T09:00:00Z"))
     match_all(con, load_config())
     assert _row(con, "lfc00000097")[0] == "other"
+
+
+
+def _search(con, vid, title, minutes):
+    store.upsert_video(con, Video(vid, "search", title, "2015-01-01T00:00:00Z"))
+    con.execute("update videos set source_name='Retro Reds', duration_s=? where video_id=?", (minutes * 60, vid))
+
+
+def test_search_results_become_classics_with_real_titles(con):
+    _search(con, "srch0000001", "Liverpool 3-1 Borussia Monchengladbach 1977 European Cup Final", 100)
+    match_all(con, load_config(), season=2026)
+    assert _row(con, "srch0000001") == ("classic", None, "Liverpool 3-1 Borussia Monchengladbach 1977 European Cup Final")
+
+
+@pytest.mark.parametrize("title,minutes", [
+    ("Liverpool 2-1 Sunderland 2026 full match", 100),        # this season: could spoil
+    ("Liverpool v Everton full match", 100),                   # no year: can't tell how old
+    ("Liverpool v Everton 1984 Milk Cup Final", 30),           # too short to be a full match
+    ("Liverpool Legends v Milan Glorie 2015", 100),           # not the first team
+    ("Everton v Leeds 1975", 100),                             # not Liverpool
+])
+def test_search_results_rejected(con, title, minutes):
+    _search(con, "srch0000002", title, minutes)
+    match_all(con, load_config(), season=2026)
+    assert _row(con, "srch0000002")[0] == "other"
+
+
+def test_official_full_match_this_season_is_not_a_classic(con):
+    store.upsert_video(con, Video("lfc00000096", "@LiverpoolFC", "Full match: Liverpool v Leeds 2026 friendly", "2026-08-01T09:00:00Z"))
+    match_all(con, load_config(), season=2026)
+    assert _row(con, "lfc00000096")[0] == "other"

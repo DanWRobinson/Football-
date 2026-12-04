@@ -125,10 +125,20 @@
  },
  "classics": [
   {
+   "id": "bwwatch-c-srch0000001-abcdef",
+   "label": "Liverpool 3-1 Gladbach | 1977 European Cup Final",
+   "yt": "srch0000001",
+   "name": "Retro Reds",
+   "year": 1977,
+   "decade": "1970s"
+  },
+  {
    "id": "bwwatch-c-lfc00000003-abcdef",
-   "label": "Liverpool v Everton · 2001",
+   "label": "Liverpool 1-0 Everton 2001",
    "yt": "lfc00000003",
-   "name": "Liverpool FC"
+   "name": "Liverpool FC",
+   "year": 2001,
+   "decade": "2000s"
   }
  ]
 }

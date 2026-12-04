@@ -1,7 +1,7 @@
 import pytest
 
 from footy.watch import Fixture
-from footy.watch.sanitise import (SpoilerError, assert_clean_tree, classic_label, fixture_label,
+from footy.watch.sanitise import (SpoilerError, assert_clean_tree, classic_title, classic_year, fixture_label,
                                   fixture_sub, is_clean)
 
 
@@ -32,15 +32,25 @@ def test_sub_without_round_and_uk_date():
     assert fixture_sub(f, "FA Cup") == "FA Cup · Tue 1 Jun"
 
 
-def test_classic_label():
-    assert classic_label("Liverpool 4-3 Newcastle | Full Match | Premier League 1995/96", "Liverpool") == \
-        "Liverpool v Newcastle · 1995/96"
-    assert classic_label("FULL MATCH: Liverpool v AC Milan (2005)", "Liverpool") == "Liverpool v AC Milan · 2005"
-    assert classic_label("Incredible comeback! Full match", "Liverpool") is None
+@pytest.mark.parametrize("title,want", [
+    ("Liverpool 4-3 Newcastle | Full Match | Premier League 1995/96", "Liverpool 4-3 Newcastle | Premier League 1995/96"),
+    ("FULL MATCH: Liverpool v AC Milan (2005)", "Liverpool v AC Milan (2005)"),
+    ("Liverpool 3-1 Borussia M&#39;gladbach - 1977 European Cup Final [Full Match] #LFC 🔴", "Liverpool 3-1 Borussia M'gladbach - 1977 European Cup Final"),
+    ("Liverpool v Everton 1984 Milk Cup Final  -  full game", "Liverpool v Everton 1984 Milk Cup Final"),
+])
+def test_classic_title_keeps_scores_drops_junk(title, want):
+    assert classic_title(title) == want
 
 
-def test_classic_label_falls_back_to_team_and_year():
-    assert classic_label("Unforgettable night: full match from 2001", "Liverpool") == "Liverpool classic · 2001"
+def test_classic_title_caps_length():
+    assert len(classic_title("Liverpool v Everton 1984 " + "x" * 300)) <= 120
+
+
+@pytest.mark.parametrize("title,want", [
+    ("Liverpool 4-3 Newcastle | Premier League 1995/96", 1995), ("Liverpool v St Etienne 1977", 1977),
+    ("Liverpool v Spurs", None), ("Liverpool 2026 vs Arsenal", 2026)])
+def test_classic_year(title, want):
+    assert classic_year(title) == want
 
 
 def test_assert_clean_tree_finds_path():
@@ -53,16 +63,3 @@ def test_assert_clean_tree_skips_urls_ids_dates():
     assert_clean_tree({"u": "https://x.com/a-1-2", "yt": "ab3-4cd_EF1", "ko": "2026-11-29T16:30:00Z",
                        "gw": 14, "ok": True, "n": None})
 
-
-KNOWN = {"liverpool", "barcelona", "watford", "arsenal", "milan", "newcastle", "everton"}
-
-
-@pytest.mark.parametrize("title,want", [
-    ("FULL MATCH: Liverpool fightback v Barcelona 2019", "Liverpool classic · 2019"),
-    ("Full match | Liverpool v Barcelona: Anfield miracle | 2019", "Liverpool v Barcelona · 2019"),
-    ("Liverpool v Watford Firmino double | Full Match 2019", "Liverpool classic · 2019"),
-    ("Liverpool v Arsenal pens | full match 2022", "Liverpool classic · 2022"),
-    ("Liverpool v Arsenal pens | full match", None),
-])
-def test_classic_label_needs_known_clubs(title, want):
-    assert classic_label(title, "Liverpool", KNOWN) == want

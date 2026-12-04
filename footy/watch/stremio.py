@@ -16,11 +16,12 @@ from .sanitise import assert_clean_tree
 CREST = "https://images.fotmob.com/image_resources/logo/teamlogo/{}.png"
 SERIES = [("bwwatch-pl", "PL highlights", "pl.png", "Every Premier League game, spoiler-free."),
           ("bwwatch-team", "Liverpool", "team.png", "Liverpool highlights in every competition, spoiler-free."),
-          ("bwwatch-classics", "Liverpool classics", "classics.png", "Official full-match uploads of past Liverpool games.")]
+          ("bwwatch-classics", "Liverpool classics", "classics.png", "Full matches of past Liverpool games, by decade. Titles can include the score.")]
 
 
-def _write(path: Path, obj) -> Path:
-    assert_clean_tree(obj)
+def _write(path: Path, obj, check: bool = True) -> Path:
+    if check:            # classics carry their real titles (scores of old games) on purpose
+        assert_clean_tree(obj)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return path
@@ -65,9 +66,15 @@ def write_addon(cat: dict, out_dir: Path, base_url: str) -> list[Path]:
         if st:
             team_videos.append(_video(m, 1, len(team_videos) + 1))
             streams[m["id"]] = st
+    classic_ids = set()
+    per_decade: dict[int, int] = {}
     for c in cat["classics"]:
-        classic_videos.append({"id": c["id"], "title": c["label"], "season": 1, "episode": len(classic_videos) + 1})
-        streams[c["id"]] = [{"ytId": c["yt"], "name": c.get("name", "Official"), "title": "Full match"}]
+        dec = c["year"] // 10 * 10
+        per_decade[dec] = per_decade.get(dec, 0) + 1
+        classic_videos.append({"id": c["id"], "title": c["label"], "season": dec, "episode": per_decade[dec],
+                               "overview": f"{c['year']} · {c.get('name', 'YouTube')}"})
+        streams[c["id"]] = [{"ytId": c["yt"], "name": c.get("name", "YouTube"), "title": "Full match"}]
+        classic_ids.add(c["id"])
 
     manifest = {"id": "community.betwise.watch", "version": "1.0.0", "name": "Spoiler-free football",
                 "description": "Premier League highlights, Liverpool games and classic full matches.",
@@ -82,7 +89,8 @@ def write_addon(cat: dict, out_dir: Path, base_url: str) -> list[Path]:
             preview["poster"] = f"{base}/stremio/posters/{poster}"
             preview["background"] = preview["poster"]
         written.append(_write(root / "catalog" / "series" / f"{sid}.json", {"metas": [preview]}))
-        written.append(_write(root / "meta" / "series" / f"{sid}.json", {"meta": {**preview, "videos": videos}}))
+        written.append(_write(root / "meta" / "series" / f"{sid}.json", {"meta": {**preview, "videos": videos}},
+                              check=sid != "bwwatch-classics"))
     for vid, st in streams.items():
-        written.append(_write(root / "stream" / "series" / f"{vid}.json", {"streams": st}))
+        written.append(_write(root / "stream" / "series" / f"{vid}.json", {"streams": st}, check=vid not in classic_ids))
     return written

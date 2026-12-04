@@ -19,7 +19,10 @@ async function open(b,url,init){const p=await b.newPage({viewport:{width:375,hei
  const tabs=await p.$$eval('.tabbar button',bs=>bs.map(x=>x.dataset.t));out.tabs=tabs;out.wide=[];out.dirty=[];
  for(const t of tabs){await p.click(`.tabbar button[data-t="${t}"]`);
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))out.wide.push(t);
-  const txt=await p.evaluate(()=>document.body.innerText);if(SCORE.test(txt))out.dirty.push(t)}
+  const txt=await p.evaluate(()=>document.body.innerText);if(t!=='cl'&&SCORE.test(txt))out.dirty.push(t)}
+ await p.click('.tabbar button[data-t="cl"]');
+ out.cl=await p.evaluate(()=>({heads:[...document.querySelectorAll('#cl .dayh')].map(x=>x.innerText),
+   note:document.querySelector('#cl .note')&&document.querySelector('#cl .note').innerText,rows:document.querySelectorAll('#cl .fx').length}));
  await p.click('.tabbar button[data-t="hl"]');
  out.rows=await p.$$eval('#hl .fx',r=>r.length);out.notUp=await p.evaluate(()=>document.body.innerText.includes('Not up yet'));
  await p.click('#hl .fx[data-has="1"]');await p.waitForTimeout(900);
@@ -108,5 +111,7 @@ def test_watch_page_in_a_browser(tmp_path):
     assert P["errMsg"].startswith("This video won't play here")
     assert P["cutEarly"] is True                     # stops before the end screen
     assert P["coverWide"] >= 80
+    assert r["cl"]["rows"] == 0 or "score" in (r["cl"]["note"] or "")   # warn before old scores
     if sample:
         assert r["rows"] == 3 and r["notUp"] is True
+        assert [h.lower() for h in r["cl"]["heads"]] == ["1970s", "2000s"] and r["cl"]["rows"] == 2

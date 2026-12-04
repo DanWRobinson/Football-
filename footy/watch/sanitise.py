@@ -7,10 +7,10 @@ every file before it's written, so a bug elsewhere fails the build instead of sp
 from __future__ import annotations
 
 import datetime as dt
+import html
 import re
 from zoneinfo import ZoneInfo
 
-from ..names import ALIASES, canonical
 from . import Fixture
 
 UK = ZoneInfo("Europe/London")
@@ -46,45 +46,37 @@ def fixture_sub(f: Fixture, comp_name: str) -> str:
     return " · ".join(parts)
 
 
-def _tidy(s: str) -> str:
-    s = re.sub(r"[()\[\]]", " ", s)
-    s = re.sub(r"\s+", " ", s)
-    return s.strip(" :-–—!?,.")
+_CLASSIC_YEAR_RE = re.compile(r"\b(19[4-9]\d|20[0-4]\d)\b")
+_FULL_RE = re.compile(r"[\[(]\s*full\s+(?:match(?:es)?|game)\s*[\])]|\bfull\s+(?:match(?:es)?|game)\b\s*:?", re.I)
+_LEAD_RE = re.compile(r"^\s*(?:classic|throwback|rewind|flashback|on this day)\b\s*[:|\-–—]?\s*", re.I)
+_SEP_RE = re.compile(r"(\s*\|\s*|\s+[-–—]\s+)")
 
 
-def known_clubs(extra=()) -> set[str]:
-    """Canonical club keys we trust as a label side: the alias table plus anything passed in."""
-    return set(ALIASES) | set(ALIASES.values()) | {canonical(x) for x in extra}
+def classic_year(title: str) -> int | None:
+    m = _CLASSIC_YEAR_RE.search(title)
+    return int(m.group()) if m else None
 
 
-def _is_club(side: str, known: set[str]) -> bool:
-    return canonical(side) in known
-
-
-def classic_label(title: str, team: str, known: set[str] | None = None) -> str | None:
-    """'Home v Away · year' only when both sides are known clubs, else 'Team classic · year'.
-
-    Editorial words ("fightback", "pens", "Firmino double") can't all be blocklisted, so a side
-    is only shown when it resolves to a club we know.
-    """
-    known = known_clubs([team]) if known is None else known | {canonical(team)}
-    ym = _YEAR_RE.search(title)
-    year = f" · {ym.group()}" if ym else ""
-    segs = title.split("|")
-    seg = next((x for x in segs if team.lower() in x.lower()), segs[0])
-    seg = _YEAR_RE.sub(" ", seg)
-    seg = re.sub(r"full\s+match|full\s+game|classic|extended\s+highlights|highlights", " ", seg, flags=re.I)
-    seg = re.sub(r"[()\[\]]", " ", seg)
-    m = SCORE_RE.search(seg)
-    sides = [seg[:m.start()], seg[m.end():]] if m else re.split(r"\s+(?:v|vs\.?)\s+", seg, maxsplit=1, flags=re.I)
-    if len(sides) == 2:
-        home = _tidy(re.split(r":", sides[0])[-1])
-        away = _tidy(re.split(r":|\s[-–—]\s", sides[1])[0])
-        label = f"{home} v {away}{year}"
-        if (home and away and canonical(team) in (canonical(home), canonical(away))
-                and _is_club(home, known) and _is_club(away, known) and is_clean(label)):
-            return label
-    return f"{team} classic{year}" if year else None
+def classic_title(title: str, limit: int = 120) -> str:
+    """An old game's own title, scores and all, minus 'Full Match' tags, hashtags and emoji."""
+    t = html.unescape(title)
+    t = re.sub(r"#\w+", " ", t)
+    t = "".join(c for c in t if ord(c) < 0x2300 or c in "–—")
+    t = _LEAD_RE.sub("", _FULL_RE.sub(" ", t))
+    out = ""
+    pieces = _SEP_RE.split(t)
+    for i in range(0, len(pieces), 2):
+        text = re.sub(r"\s+", " ", pieces[i]).strip(" :")
+        if not text:
+            continue
+        if out:
+            sep = pieces[i - 1]
+            out += " | " if "|" in sep else f" {sep.strip()} "
+        out += text
+    out = out.strip(" :|-–—")
+    if len(out) > limit:
+        out = out[:limit].rsplit(" ", 1)[0].rstrip(" :|-–—")
+    return out
 
 
 def assert_clean_tree(obj, path: str = "") -> None:

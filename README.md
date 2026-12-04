@@ -103,18 +103,18 @@ a **Stremio add-on** for the TV show the same list:
 | Tab | What's there |
 |---|---|
 | **Highlights** | Every Premier League game this season, by gameweek, from official YouTube uploads (Sky Sports first, the Premier League's channel as backup) |
-| **Liverpool** | Every Liverpool game in all competitions: highlights from the club's channel, plus a **Full replay on Sky Go** link for Premier League and League Cup games |
-| **Classics** | Free official full-match uploads of past Liverpool games |
+| **Liverpool** | Every Liverpool game in all competitions, with highlights from the club's channel |
+| **Classics** | Full matches of past Liverpool games, grouped by decade: official uploads plus a few YouTube searches each run ("Liverpool full match 1977", "Liverpool European Cup final full match", ...). Only videos of an hour or more, naming Liverpool and a year before this season; women's, youth and legends games are left out. These show their real titles, scores included |
 
 **How it stays spoiler-free:** titles are written from the fixture list ("Arsenal v Liverpool ·
 GW14"), never copied from YouTube. Club crests replace video thumbnails, and video lengths
 aren't shown. A band covers the YouTube player's title, and the video is closed when it ends,
 before YouTube shows other videos. Every file is checked for scorelines and words like
-"winner" or "comeback" before it's published, and the build fails rather than publish one.
-Sky Go's own pages can show results, so the page asks before opening it.
+"winner" or "comeback" before it's published (Classics excepted), and the build fails rather
+than publish one.
 
-Only official, licensed sources are used. Sky Go only has replays of games **Sky** showed;
-TNT's games and the Champions League aren't on it.
+Highlights come only from official channels. Classics found by search are often fan uploads:
+they play through YouTube's own player and can disappear if YouTube takes them down.
 
 ### Setup
 

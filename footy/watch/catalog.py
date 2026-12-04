@@ -7,9 +7,9 @@ import json
 import re
 from pathlib import Path
 
-from ..names import canonical
+from ..names import canonical, normalise
 from . import Fixture
-from .sanitise import assert_clean_tree, fixture_label, fixture_sub
+from .sanitise import assert_clean_tree, classic_year, fixture_label, fixture_sub
 
 
 def safe_id(raw: str) -> str:
@@ -62,10 +62,18 @@ def build_catalog(con, cfg: dict, now_utc: str) -> dict:
     team_fx = sorted((f for f in played if team_key in (canonical(f.home), canonical(f.away))),
                      key=lambda f: f.kickoff_utc, reverse=True)
 
-    classics = [{"id": safe_id("c-" + vid), "label": label, "yt": vid,
-                 "name": chans.get(handle, {}).get("name", handle)}
-                for vid, label, handle in con.execute("select video_id, label, channel from videos "
-                                                      "where kind='classic' order by published_utc desc")]
+    # old games: their own titles (scores allowed), oldest first, official uploads win duplicates
+    classics, seen = [], set()
+    rows = con.execute("select video_id, label, channel, source_name, published_utc from videos where kind='classic'")
+    for vid, label, handle, source, _ in sorted(rows, key=lambda r: (r[2] not in chans, r[4])):
+        year, key = classic_year(label or ""), normalise(label or "")
+        if not year or key in seen:
+            continue
+        seen.add(key)
+        classics.append({"id": safe_id("c-" + vid), "label": label, "yt": vid, "year": year,
+                         "decade": f"{year // 10 * 10}s",
+                         "name": chans.get(handle, {}).get("name") or source or "YouTube"})
+    classics.sort(key=lambda c: (c["year"], c["label"]))
 
     return {"built": now_utc,
             "highlights": highlights,
@@ -74,7 +82,8 @@ def build_catalog(con, cfg: dict, now_utc: str) -> dict:
 
 
 def write_catalog(cat: dict, out_dir: Path) -> Path:
-    assert_clean_tree(cat)
+    # Classics are old games shown with their real titles: everything else must be score-free
+    assert_clean_tree({k: v for k, v in cat.items() if k != "classics"})
     p = Path(out_dir) / "watch" / "watch.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(cat, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

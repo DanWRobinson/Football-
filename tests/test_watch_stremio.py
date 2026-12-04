@@ -27,7 +27,12 @@ CAT = {"built": "2026-12-04T18:00:00Z",
            M("premier-league-1", "Arsenal v Liverpool", "2026-11-29T16:30:00Z", [SKY, PLC]),
            M("champions-league-7", "Liverpool v Real Madrid", "2026-11-25T20:00:00Z",
              [{"yt": "lfc00000001", "name": "Liverpool FC"}])]},
-       "classics": [{"id": "bwwatch-c-lfc00000003-abcdef", "label": "Liverpool v Everton · 2001", "yt": "lfc00000003", "name": "Liverpool FC"}]}
+       "classics": [{"id": "bwwatch-c-srch0000001-abcdef", "label": "Liverpool 3-1 Gladbach 1977", "yt": "srch0000001",
+                     "name": "Retro Reds", "year": 1977, "decade": "1970s"},
+                    {"id": "bwwatch-c-srch0000002-abcdef", "label": "Liverpool 2-1 Gladbach 1978", "yt": "srch0000002",
+                     "name": "Retro Reds", "year": 1978, "decade": "1970s"},
+                    {"id": "bwwatch-c-lfc00000003-abcdef", "label": "Liverpool 1-0 Everton 2001", "yt": "lfc00000003",
+                     "name": "Liverpool FC", "year": 2001, "decade": "2000s"}]}
 
 
 @pytest.fixture
@@ -100,9 +105,17 @@ def test_classic_stream(out):
     assert streams(out, "bwwatch-c-lfc00000003-abcdef") == [{"ytId": "lfc00000003", "name": "Liverpool FC", "title": "Full match"}]
 
 
-def test_every_file_is_clean(out):
+def test_classics_seasons_are_decades(out):
+    vids = load(out, "meta", "series", "bwwatch-classics.json")["meta"]["videos"]
+    assert [(v["title"], v["season"], v["episode"]) for v in vids] == [
+        ("Liverpool 3-1 Gladbach 1977", 1970, 1), ("Liverpool 2-1 Gladbach 1978", 1970, 2), ("Liverpool 1-0 Everton 2001", 2000, 1)]
+    assert vids[0]["overview"] == "1977 · Retro Reds"
+
+
+def test_every_file_but_classics_is_clean(out):
     for p in out.rglob("*.json"):
-        assert_clean_tree(json.loads(p.read_text()))
+        if p.stem not in ("bwwatch-classics",) and not p.stem.startswith("bwwatch-c-"):
+            assert_clean_tree(json.loads(p.read_text()))
 
 
 def test_posters_written(out):
