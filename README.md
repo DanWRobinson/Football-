@@ -104,7 +104,7 @@ a **Stremio add-on** for the TV show the same list:
 |---|---|
 | **Highlights** | Every Premier League game this season, by gameweek, from official YouTube uploads (Sky Sports first, the Premier League's channel as backup) |
 | **Liverpool** | Every Liverpool game in all competitions, with highlights from the club's channel |
-| **Classics** | Full matches of past Liverpool games, grouped by decade: official uploads plus a few YouTube searches each run ("Liverpool full match 1977", "Liverpool European Cup final full match", ...). Only videos of an hour or more, naming Liverpool and a year before this season; women's, youth and legends games are left out. These show their real titles, scores included |
+| **Classics** | Full matches of past Liverpool games, grouped by decade: official uploads plus a few YouTube searches each run ("Liverpool full match 1977", "Liverpool European Cup final full match", ...). Only videos of an hour or more, naming Liverpool and a year before this season; women's, youth and legends games, season reviews and Match of the Day episodes are left out, and the same game uploaded twice is shown once. To drop a game, add words from its title to `classics.exclude` in `config/watch.yaml`. These show their real titles, scores included |
 
 **How it stays spoiler-free:** titles are written from the fixture list ("Arsenal v Liverpool ·
 GW14"), never copied from YouTube. Club crests replace video thumbnails, and video lengths

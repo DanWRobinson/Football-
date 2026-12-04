@@ -31,5 +31,9 @@ classics:
   from_year: 1960
   competitions: [European Cup final, European Cup, UEFA Cup final, FA Cup final, League Cup final,
                  Charity Shield, First Division, Merseyside derby, Anfield]
+  # Games to leave out: a line drops every classic whose title has all of its words (or that video id)
+  exclude:
+    - Heysel
+    - Juventus Liverpool 1985      # the Heysel final
 
 season_start: "08-01"              # back-fill highlights channels to 1 Aug of the current season

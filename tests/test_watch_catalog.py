@@ -30,11 +30,17 @@ def con(tmp_path):
             ("lfc00000002", "@LiverpoolFC", "Liverpool 4-3 Newcastle | Full Match", "2026-10-01T09:00:00Z", "classic", None),
             ("lfc00000003", "@LiverpoolFC", "Liverpool 1-0 Everton | Full Match", "2026-11-01T09:00:00Z", "classic", None),
             ("srch0000001", "search", "Liverpool 3-1 Gladbach 1977", "2015-01-01T00:00:00Z", "classic", None),
-            ("srch0000002", "search", "Liverpool 3-1 Gladbach 1977 (copy)", "2016-01-01T00:00:00Z", "classic", None)]
+            ("srch0000002", "search", "Liverpool 3-1 Gladbach 1977 (copy)", "2016-01-01T00:00:00Z", "classic", None),
+            ("srch0000003", "search", "1977 European Cup Final Liverpool Monchengladbach", "2014-01-01T00:00:00Z", "classic", None),
+            ("srch0000004", "search", "1985 European Cup Final | Juventus vs. Liverpool", "2014-01-01T00:00:00Z", "classic", None),
+            ("srch0000005", "search", "Liverpool F.C 1976/77 Season Review", "2014-01-01T00:00:00Z", "classic", None)]
     for vid, ch, title, pub, kind, mid in vids:
         store.upsert_video(c, Video(vid, ch, title, pub))
         label = {"lfc00000002": "Liverpool 4-3 Newcastle 1995/96", "lfc00000003": "Liverpool 1-0 Everton 2001",
-                 "srch0000001": "Liverpool 3-1 Gladbach 1977", "srch0000002": "Liverpool 3-1 Gladbach 1977"}.get(vid, "x")
+                 "srch0000001": "Liverpool 3-1 Gladbach 1977", "srch0000002": "Liverpool 3-1 Gladbach 1977",
+                 "srch0000003": "1977 European Cup Final Liverpool Monchengladbach",
+                 "srch0000004": "1985 European Cup Final | Juventus vs. Liverpool",
+                 "srch0000005": "Liverpool F.C 1976/77 Season Review"}.get(vid, "x")
         store.set_match(c, vid, kind, mid, label)
     c.execute("update videos set source_name='Retro Reds' where channel='search'")
     return c
@@ -86,10 +92,11 @@ def test_no_replay_links(cat):
 
 def test_classics_by_year_with_decade_and_source(cat):
     assert [(c["label"], c["year"], c["decade"], c["name"]) for c in cat["classics"]] == [
-        ("Liverpool 3-1 Gladbach 1977", 1977, "1970s", "Retro Reds"),
+        ("1977 European Cup Final Liverpool Monchengladbach", 1977, "1970s", "Retro Reds"),
         ("Liverpool 4-3 Newcastle 1995/96", 1995, "1990s", "Liverpool FC"),
         ("Liverpool 1-0 Everton 2001", 2001, "2000s", "Liverpool FC")]
-    assert cat["classics"][0]["yt"] == "srch0000001"          # duplicate upload dropped, first one kept
+    # the same game, worded three ways: the earliest upload is kept
+    assert cat["classics"][0]["yt"] == "srch0000003"
     assert safe_id("c-AbC") != safe_id("c-abc")
     assert all(c["id"].startswith("bwwatch-c-") for c in cat["classics"])
 
@@ -120,3 +127,16 @@ def test_write_refuses_dirty(tmp_path):
 def test_write_catalog(cat, tmp_path):
     p = write_catalog(cat, tmp_path)
     assert p == tmp_path / "watch" / "watch.json" and json.loads(p.read_text())["built"] == NOW
+
+
+def test_excluded_and_non_match_classics_left_out(cat):
+    labels = " ".join(c["label"] for c in cat["classics"])
+    assert "Juventus" not in labels          # Heysel, excluded in config/watch.yaml
+    assert "Season Review" not in labels     # not a single match
+
+
+def test_exclude_by_words_or_video_id(con):
+    cfg = load_config()
+    cfg["classics"] = {**cfg["classics"], "exclude": [*cfg["classics"]["exclude"], "everton 2001", "lfc00000002"]}
+    labels = [c["label"] for c in build_catalog(con, cfg, NOW)["classics"]]
+    assert labels == ["1977 European Cup Final Liverpool Monchengladbach"]

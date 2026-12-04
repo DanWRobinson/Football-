@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ..names import canonical, normalise
 from . import Fixture
+from .match import NOT_A_MATCH, classic_key, same_game
 from .sanitise import assert_clean_tree, classic_year, fixture_label, fixture_sub
 
 
@@ -62,14 +63,19 @@ def build_catalog(con, cfg: dict, now_utc: str) -> dict:
     team_fx = sorted((f for f in played if team_key in (canonical(f.home), canonical(f.away))),
                      key=lambda f: f.kickoff_utc, reverse=True)
 
-    # old games: their own titles (scores allowed), oldest first, official uploads win duplicates
-    classics, seen = [], set()
+    # old games: their own titles (scores allowed), oldest first; official uploads win duplicates
+    ccfg = cfg.get("classics") or {}
+    excl = [(str(e), set(normalise(str(e)).split())) for e in ccfg.get("exclude") or []]
+    classics, kept = [], []
     rows = con.execute("select video_id, label, channel, source_name, published_utc from videos where kind='classic'")
     for vid, label, handle, source, _ in sorted(rows, key=lambda r: (r[2] not in chans, r[4])):
-        year, key = classic_year(label or ""), normalise(label or "")
-        if not year or key in seen:
+        label = label or ""
+        words = set(normalise(label).split())
+        year, key = classic_year(label), classic_key(label, team)
+        if (not year or NOT_A_MATCH.search(label) or any(vid == raw or (ws and ws <= words) for raw, ws in excl)
+                or any(same_game(key, k) or normalise(label) == l for k, l in kept)):
             continue
-        seen.add(key)
+        kept.append((key, normalise(label)))
         classics.append({"id": safe_id("c-" + vid), "label": label, "yt": vid, "year": year,
                          "decade": f"{year // 10 * 10}s",
                          "name": chans.get(handle, {}).get("name") or source or "YouTube"})
