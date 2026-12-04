@@ -92,7 +92,7 @@ config/watch.yaml              ─┘                         └─> site/watch
 ### `config/watch.yaml`
 
 Channel list with role (highlights / classics) and title keyword rules; replay provider for
-Liverpool (`name`, `url`, e.g. LFCTV GO); team for full replays (`favourite_team` from
+Liverpool (`name`, `url`, Sky Go); team for full replays (`favourite_team` from
 `my.yaml`); season scope.
 
 ### Phone page `site/watch/index.html`
