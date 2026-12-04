@@ -37,7 +37,12 @@ def test_build_writes_everything_clean(tmp_path, monkeypatch):
               "stremio/stream/series/bwwatch-premier-league-4813001.json"]:
         assert (tmp_path / "site" / p).exists(), p
     for p in (tmp_path / "site").rglob("*.json"):
-        assert_clean_tree(json.loads(p.read_text()))
+        data = json.loads(p.read_text())
+        if p.name == "watch.json":
+            data.pop("classics")        # old games keep their real titles on purpose
+        if p.name == "bwwatch-classics.json" or p.name.startswith("bwwatch-c-"):
+            continue
+        assert_clean_tree(data)
     html = (tmp_path / "site" / "watch" / "index.html").read_text()
     assert "Arsenal 1-2 Liverpool" not in html and "Man City 3-3" not in html and "Newcastle" in html
     assert r["fixtures"] == 3 and r["matched"]["highlights"] == 2 and r["matched"]["classic"] == 1

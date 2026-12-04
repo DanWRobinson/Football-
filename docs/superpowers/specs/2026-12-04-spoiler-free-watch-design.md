@@ -182,3 +182,14 @@ page renders and contains no scoreline pattern.
 
 Exact keyword rules, crest/poster image generation, file layout under `site/`, Stremio ids,
 cron times, how far back the optional Data API back-fill goes.
+
+## Changes after launch (2026-12-04)
+
+- **Sky Go replay button removed**: its links didn't open usable pages. The Liverpool tab now
+  shows highlights only.
+- **Classics widened**: besides official channels, each run makes ~3 YouTube searches
+  (`classics:` in `config/watch.yaml`), rotating through years and competitions, each query
+  repeated after 30 days. Kept: titles naming Liverpool and a year before this season, 60+
+  minutes long, not women's/youth/legends. Classics keep their real titles (scores allowed) and
+  are exempt from the spoiler check; sorted by year and grouped by decade on the page and as
+  Stremio seasons.

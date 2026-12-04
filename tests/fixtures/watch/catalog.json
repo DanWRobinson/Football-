@@ -1,10 +1,5 @@
 {
  "built": "2026-12-04T18:00:00Z",
- "provider": {
-  "name": "Sky Go",
-  "url": "https://www.skysports.com/watch/sky-go",
-  "warn": "This opens Sky Go, which may show the score."
- },
  "highlights": [
   {
    "gw": 14,
@@ -24,8 +19,7 @@
        "yt": "sky00000001",
        "name": "Sky Sports"
       }
-     ],
-     "replay": false
+     ]
     },
     {
      "id": "bwwatch-premier-league-1",
@@ -50,8 +44,7 @@
        "yt": "lfc00000005",
        "name": "Liverpool FC"
       }
-     ],
-     "replay": true
+     ]
     }
    ]
   },
@@ -68,8 +61,7 @@
       "9825",
       "8650"
      ],
-     "sources": [],
-     "replay": false
+     "sources": []
     }
    ]
   }
@@ -86,8 +78,7 @@
      "9825",
      "8650"
     ],
-    "sources": [],
-    "replay": true
+    "sources": []
    },
    {
     "id": "bwwatch-premier-league-1",
@@ -112,8 +103,7 @@
       "yt": "lfc00000005",
       "name": "Liverpool FC"
      }
-    ],
-    "replay": true
+    ]
    },
    {
     "id": "bwwatch-champions-league-7",
@@ -129,17 +119,26 @@
       "yt": "lfc00000001",
       "name": "Liverpool FC"
      }
-    ],
-    "replay": false
+    ]
    }
   ]
  },
  "classics": [
   {
+   "id": "bwwatch-c-srch0000001-abcdef",
+   "label": "Liverpool 3-1 Gladbach | 1977 European Cup Final",
+   "yt": "srch0000001",
+   "name": "Retro Reds",
+   "year": 1977,
+   "decade": "1970s"
+  },
+  {
    "id": "bwwatch-c-lfc00000003-abcdef",
-   "label": "Liverpool v Everton · 2001",
+   "label": "Liverpool 1-0 Everton 2001",
    "yt": "lfc00000003",
-   "name": "Liverpool FC"
+   "name": "Liverpool FC",
+   "year": 2001,
+   "decade": "2000s"
   }
  ]
 }

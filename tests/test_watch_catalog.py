@@ -28,11 +28,15 @@ def con(tmp_path):
             ("sky00000002", "@SkySportsPremierLeague", "Chelsea 0-3 Spurs | Highlights", "2026-11-29T15:00:00Z", "highlights", "premier-league-2"),
             ("lfc00000001", "@LiverpoolFC", "Liverpool 2-2 Real Madrid | Highlights", "2026-11-26T09:00:00Z", "highlights", "champions-league-7"),
             ("lfc00000002", "@LiverpoolFC", "Liverpool 4-3 Newcastle | Full Match", "2026-10-01T09:00:00Z", "classic", None),
-            ("lfc00000003", "@LiverpoolFC", "Liverpool 1-0 Everton | Full Match", "2026-11-01T09:00:00Z", "classic", None)]
+            ("lfc00000003", "@LiverpoolFC", "Liverpool 1-0 Everton | Full Match", "2026-11-01T09:00:00Z", "classic", None),
+            ("srch0000001", "search", "Liverpool 3-1 Gladbach 1977", "2015-01-01T00:00:00Z", "classic", None),
+            ("srch0000002", "search", "Liverpool 3-1 Gladbach 1977 (copy)", "2016-01-01T00:00:00Z", "classic", None)]
     for vid, ch, title, pub, kind, mid in vids:
         store.upsert_video(c, Video(vid, ch, title, pub))
-        label = {"lfc00000002": "Liverpool v Newcastle · 1995/96", "lfc00000003": "Liverpool v Everton · 2001"}.get(vid, "x")
+        label = {"lfc00000002": "Liverpool 4-3 Newcastle 1995/96", "lfc00000003": "Liverpool 1-0 Everton 2001",
+                 "srch0000001": "Liverpool 3-1 Gladbach 1977", "srch0000002": "Liverpool 3-1 Gladbach 1977"}.get(vid, "x")
         store.set_match(c, vid, kind, mid, label)
+    c.execute("update videos set source_name='Retro Reds' where channel='search'")
     return c
 
 
@@ -74,22 +78,26 @@ def test_team_newest_first_all_comps(cat):
     assert cat["team"]["name"] == "Liverpool"
 
 
-def test_replay_only_pl_and_league_cup(cat):
-    assert {x["id"]: x["replay"] for x in cat["team"]["matches"]} == {
-        "bwwatch-league-cup-8": True, "bwwatch-premier-league-1": True, "bwwatch-champions-league-7": False}
-    assert m(cat, "premier-league-2")["replay"] is False
+def test_no_replay_links(cat):
+    assert "provider" not in cat
+    assert not any("replay" in x for x in cat["team"]["matches"])
+    assert "Sky Go" not in json.dumps(cat)
 
 
-def test_provider_and_warning(cat):
-    assert cat["provider"] == {"name": "Sky Go", "url": "https://www.skysports.com/watch/sky-go",
-                               "warn": "This opens Sky Go, which may show the score."}
-
-
-def test_classics_newest_first_with_unique_safe_ids(cat):
-    assert [c["label"] for c in cat["classics"]] == ["Liverpool v Everton · 2001", "Liverpool v Newcastle · 1995/96"]
-    assert cat["classics"][0]["yt"] == "lfc00000003" and cat["classics"][0]["name"] == "Liverpool FC"
+def test_classics_by_year_with_decade_and_source(cat):
+    assert [(c["label"], c["year"], c["decade"], c["name"]) for c in cat["classics"]] == [
+        ("Liverpool 3-1 Gladbach 1977", 1977, "1970s", "Retro Reds"),
+        ("Liverpool 4-3 Newcastle 1995/96", 1995, "1990s", "Liverpool FC"),
+        ("Liverpool 1-0 Everton 2001", 2001, "2000s", "Liverpool FC")]
+    assert cat["classics"][0]["yt"] == "srch0000001"          # duplicate upload dropped, first one kept
     assert safe_id("c-AbC") != safe_id("c-abc")
     assert all(c["id"].startswith("bwwatch-c-") for c in cat["classics"])
+
+
+def test_scores_allowed_in_classics_only(tmp_path):
+    write_catalog({"highlights": [], "classics": [{"label": "Liverpool 3-1 Gladbach 1977"}]}, tmp_path)
+    with pytest.raises(SpoilerError):
+        write_catalog({"highlights": [{"label": "Liverpool 2-0 Spurs"}], "classics": []}, tmp_path / "b")
 
 
 def test_sub_and_crests(cat):
@@ -98,9 +106,9 @@ def test_sub_and_crests(cat):
 
 
 def test_no_youtube_titles_in_output(cat, con):
-    blob = json.dumps(cat)
+    blob = json.dumps({k: v for k, v in cat.items() if k != "classics"})
     assert not any(t in blob for (t,) in con.execute("select title from videos"))
-    assert_clean_tree(cat)
+    assert_clean_tree({k: v for k, v in cat.items() if k != "classics"})
 
 
 def test_write_refuses_dirty(tmp_path):

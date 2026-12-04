@@ -20,9 +20,16 @@ channels:
   # Liverpool highlights in every competition + classic full matches
   - {handle: "@LiverpoolFC", channel_id: UC9LQwHZoucFT94I2h6JOcjw, name: Liverpool FC, role: team, comps: all}
 
-provider:                          # where Liverpool full replays live (your subscription)
-  name: Sky Go
-  url: https://www.skysports.com/watch/sky-go
-  competitions: [premier-league, league-cup]
+# Classic full matches: a few YouTube searches per run ("Liverpool full match 1977", ...), rotating
+# through the years and competitions below; each query is repeated after 30 days. A search costs
+# 100 of the free 10,000 daily API units, so ~3 per run (8 runs a day) stays well inside it.
+# Kept: titles naming Liverpool with a year BEFORE this season, at least min_minutes long.
+classics:
+  search: true
+  searches_per_run: 3
+  min_minutes: 60
+  from_year: 1960
+  competitions: [European Cup final, European Cup, UEFA Cup final, FA Cup final, League Cup final,
+                 Charity Shield, First Division, Merseyside derby, Anfield]
 
 season_start: "08-01"              # back-fill highlights channels to 1 Aug of the current season

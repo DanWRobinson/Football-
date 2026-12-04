@@ -1,6 +1,5 @@
 """Open the Watch page in a real browser with YouTube and FotMob blocked: every tab renders with
-no script errors, no sideways scroll, no score on screen; the player fails gracefully; the replay
-link asks first; a finished video is torn down before YouTube's end screen."""
+no script errors, no sideways scroll, no score on screen; the player fails gracefully; a finished video is torn down before YouTube's end screen."""
 import json
 import os
 import shutil
@@ -20,15 +19,17 @@ async function open(b,url,init){const p=await b.newPage({viewport:{width:375,hei
  const tabs=await p.$$eval('.tabbar button',bs=>bs.map(x=>x.dataset.t));out.tabs=tabs;out.wide=[];out.dirty=[];
  for(const t of tabs){await p.click(`.tabbar button[data-t="${t}"]`);
   if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))out.wide.push(t);
-  const txt=await p.evaluate(()=>document.body.innerText);if(SCORE.test(txt))out.dirty.push(t)}
+  const txt=await p.evaluate(()=>document.body.innerText);if(t!=='cl'&&SCORE.test(txt))out.dirty.push(t)}
+ await p.click('.tabbar button[data-t="cl"]');
+ out.cl=await p.evaluate(()=>({heads:[...document.querySelectorAll('#cl .dayh')].map(x=>x.innerText),
+   note:document.querySelector('#cl .note')&&document.querySelector('#cl .note').innerText,rows:document.querySelectorAll('#cl .fx').length}));
  await p.click('.tabbar button[data-t="hl"]');
  out.rows=await p.$$eval('#hl .fx',r=>r.length);out.notUp=await p.evaluate(()=>document.body.innerText.includes('Not up yet'));
  await p.click('#hl .fx[data-has="1"]');await p.waitForTimeout(900);
  out.ytFail=await p.evaluate(()=>document.querySelector('#msg').innerText);out.href1=await p.evaluate(()=>location.href);
  out.cover=await p.evaluate(()=>{const c=document.querySelector('#pl .cover');return c&&getComputedStyle(c).height});
  await p.click('#pl .close');
- await p.click('.tabbar button[data-t="lfc"]');let dlg=null;p.once('dialog',d=>{dlg=d.message();d.dismiss()});
- await p.click('#lfc .rp');await p.waitForTimeout(200);out.dialog=dlg;out.href2=await p.evaluate(()=>location.href);out.url=url;
+ out.url=url;
  out.errs=errs;await p.close();
  const stub=`window.YT={PlayerState:{ENDED:0},Player:class{constructor(el,o){window.__made=(window.__made||0)+1;setTimeout(()=>o.events.onStateChange({data:0}),50)}destroy(){window.__destroyed=1}}};`;
  ({p,errs}=await open(b,url,stub));await p.click('#hl .fx[data-has="1"]');await p.waitForTimeout(400);
@@ -93,8 +94,7 @@ def test_watch_page_in_a_browser(tmp_path):
     assert r["tabs"] == ["hl", "lfc", "cl"]
     assert r["wide"] == [] and r["dirty"] == []
     assert r["ytFail"].startswith("Couldn't load the player")
-    assert r["href1"] == r["url"] and r["href2"] == r["url"]
-    assert r["dialog"] == "This opens Sky Go, which may show the score."
+    assert r["href1"] == r["url"]
     assert r["cover"] == "56px"
     assert r["ended"]["made"] == 1 and r["ended"]["destroyed"] == 1 and "Watched" in r["ended"]["text"]
     assert r["tick"] is True
@@ -111,5 +111,7 @@ def test_watch_page_in_a_browser(tmp_path):
     assert P["errMsg"].startswith("This video won't play here")
     assert P["cutEarly"] is True                     # stops before the end screen
     assert P["coverWide"] >= 80
+    assert r["cl"]["rows"] == 0 or "score" in (r["cl"]["note"] or "")   # warn before old scores
     if sample:
         assert r["rows"] == 3 and r["notUp"] is True
+        assert [h.lower() for h in r["cl"]["heads"]] == ["1970s", "2000s"] and r["cl"]["rows"] == 2

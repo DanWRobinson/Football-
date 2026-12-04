@@ -24,5 +24,4 @@ def test_connect_creates_parent_dir(tmp_path):
 
 def test_config_loads():
     c = load_config()
-    assert c["provider"]["name"] == "Sky Go" and c["channels"][0]["handle"] == "@SkySportsPremierLeague"
-    assert c["provider"]["competitions"] == ["premier-league", "league-cup"]
+    assert "provider" not in c and c["channels"][0]["handle"] == "@SkySportsPremierLeague"

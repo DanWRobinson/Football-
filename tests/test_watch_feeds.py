@@ -127,3 +127,80 @@ def test_configured_channel_id_allows_rss_without_key(monkeypatch, con):
     monkeypatch.setattr(feeds, "get", fake)
     ch = {"handle": "sky-pl", "channel_id": "UCNAf1k0yIjyGu3k9BwAg3lg", "role": "highlights", "comps": ["premier-league"]}
     assert feeds.refresh_videos(con, {**CFG, "channels": [ch]}, "2026-08-01") == {"sky-pl": "rss"}
+
+
+# ---------------------------------------------------------------- classics search
+
+def s_item(vid, title, ch="Retro Reds"):
+    return {"id": {"videoId": vid}, "snippet": {"title": title, "channelTitle": ch, "publishedAt": "2015-03-01T00:00:00Z"}}
+
+
+class FakeSearch:
+    def __init__(self, results, durations, quota_after=None):
+        self.results, self.durations, self.quota_after, self.queries = results, durations, quota_after, []
+
+    def __call__(self, url, params=None, **kw):
+        name = url.rsplit("/", 1)[-1]
+        if name == "search":
+            if self.quota_after is not None and len(self.queries) >= self.quota_after:
+                raise FetchError(f"{url}: HTTP 403 for {url}")
+            assert params["type"] == "video" and params["videoDuration"] == "long"
+            self.queries.append(params["q"])
+            return {"items": self.results.get(params["q"], [])}
+        if name == "videos":
+            return {"items": [{"id": i, "contentDetails": {"duration": self.durations[i]}}
+                              for i in params["id"].split(",") if i in self.durations]}
+        raise AssertionError(url)
+
+
+CLS = {**CFG, "classics": {"searches_per_run": 2, "min_minutes": 60, "from_year": 1975,
+                           "competitions": ["European Cup final"]}}
+
+
+def test_parse_duration():
+    assert feeds.parse_duration("PT1H32M10S") == 5530 and feeds.parse_duration("PT45M") == 2700
+    assert feeds.parse_duration("P0D") == 0 and feeds.parse_duration("junk") == 0
+
+
+def test_classic_queries_cover_years_and_competitions():
+    q = feeds.classic_queries("Liverpool", CLS["classics"], season=1978)
+    assert q == ["Liverpool full match 1975", "Liverpool full match 1976", "Liverpool full match 1977",
+                 "Liverpool full match European Cup final"]
+
+
+def test_search_keeps_long_liverpool_matches_only(monkeypatch, con):
+    monkeypatch.setenv("YOUTUBE_API_KEY", "KEY")
+    q0 = "Liverpool full match 1975"
+    fake = FakeSearch({q0: [s_item("long0000001", "Liverpool v QPR 1975 First Division"),
+                            s_item("short000001", "Liverpool v Spurs 1975 extended"),
+                            s_item("other000001", "Everton v Leeds 1975 full match"),
+                            s_item("women000001", "Liverpool Women v Everton Women 1975")]},
+                      {"long0000001": "PT1H35M", "short000001": "PT25M", "other000001": "PT1H30M", "women000001": "PT1H40M"})
+    monkeypatch.setattr(feeds, "get", fake)
+    r = feeds.search_classics(con, CLS, season=2026)
+    rows = con.execute("select video_id, channel, source_name, duration_s from videos").fetchall()
+    assert rows == [("long0000001", "search", "Retro Reds", 5700)]
+    assert r == {"searches": 2, "added": 1}
+
+
+def test_search_budget_and_rotation(monkeypatch, con):
+    monkeypatch.setenv("YOUTUBE_API_KEY", "KEY")
+    fake = FakeSearch({}, {})
+    monkeypatch.setattr(feeds, "get", fake)
+    feeds.search_classics(con, CLS, season=1978, now="2026-12-01T00:00:00Z")
+    feeds.search_classics(con, CLS, season=1978, now="2026-12-02T00:00:00Z")
+    assert fake.queries == ["Liverpool full match 1975", "Liverpool full match 1976",
+                            "Liverpool full match 1977", "Liverpool full match European Cup final"]
+    feeds.search_classics(con, CLS, season=1978, now="2026-12-03T00:00:00Z")     # all searched recently
+    assert len(fake.queries) == 4
+    feeds.search_classics(con, CLS, season=1978, now="2027-01-10T00:00:00Z")     # 30+ days later: oldest again
+    assert fake.queries[4:] == ["Liverpool full match 1975", "Liverpool full match 1976"]
+
+
+def test_search_stops_on_quota_and_needs_key(monkeypatch, con):
+    monkeypatch.setenv("YOUTUBE_API_KEY", "KEY")
+    fake = FakeSearch({}, {}, quota_after=1)
+    monkeypatch.setattr(feeds, "get", fake)
+    assert feeds.search_classics(con, CLS, season=1978)["searches"] == 1
+    monkeypatch.delenv("YOUTUBE_API_KEY")
+    assert feeds.search_classics(con, CLS, season=1978) == {"searches": 0, "added": 0}

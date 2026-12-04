@@ -9,8 +9,10 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import os
+import re
 import xml.etree.ElementTree as ET
 
+from .. import config
 from ..sources.http import FetchError, get
 from . import Video, store
 
@@ -143,3 +145,96 @@ def refresh_videos(con, cfg: dict, season_start_iso: str) -> dict[str, str]:
         status[handle] = how if vids is not None else "failed"
         con.commit()
     return status
+
+
+# ---------------------------------------------------------------- classic full matches from all of YouTube
+
+SEARCH_EVERY_DAYS = 30
+
+
+def parse_duration(iso: str) -> int:
+    m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", iso or "")
+    if not m:
+        return 0
+    d, h, mi, s = (int(x or 0) for x in m.groups())
+    return ((d * 24 + h) * 60 + mi) * 60 + s
+
+
+def classic_queries(team: str, ccfg: dict, season: int) -> list[str]:
+    years = [f"{team} full match {y}" for y in range(int(ccfg.get("from_year", 1960)), season)]
+    return years + [f"{team} full match {c}" for c in ccfg.get("competitions", [])]
+
+
+def _next_queries(con, queries: list[str], n: int, now: str) -> list[str]:
+    last = dict(con.execute("select query, last_run from search_state"))
+    cutoff = (dt.datetime.fromisoformat(now.replace("Z", "+00:00"))
+              - dt.timedelta(days=SEARCH_EVERY_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fresh = [q for q in queries if q not in last]
+    stale = sorted((q for q in queries if q in last and last[q] < cutoff), key=lambda q: last[q])
+    return (fresh + stale)[:n]
+
+
+def _durations(ids: list[str], key: str) -> dict[str, int]:
+    out = {}
+    for i in range(0, len(ids), 50):
+        data = _api("videos", {"part": "contentDetails", "id": ",".join(ids[i:i + 50])}, key, ttl=-1)
+        for it in data.get("items") or []:
+            out[it["id"]] = parse_duration((it.get("contentDetails") or {}).get("duration", ""))
+    return out
+
+
+def search_classics(con, cfg: dict, season: int | None = None, now: str | None = None) -> dict:
+    """A few YouTube searches per run ("Liverpool full match 1977", ...), rotating through years and
+    competitions. Keeps videos that name the team, give a year before this season, and run long
+    enough to be a whole match. search.list costs 100 units, so the budget per run stays small."""
+    from html import unescape
+
+    from .match import NOT_FIRST_TEAM, mentions
+    from .sanitise import classic_year
+
+    key = os.environ.get("YOUTUBE_API_KEY", "").strip()
+    report = {"searches": 0, "added": 0}
+    ccfg = cfg.get("classics") or {}
+    if not key or ccfg.get("search") is False:
+        return report
+    season = season or config.current_season()
+    now = now or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    min_s = int(ccfg.get("min_minutes", 60)) * 60
+    team = cfg["team"]
+    have = {r[0] for r in con.execute("select video_id from videos")}
+    for q in _next_queries(con, classic_queries(team, ccfg, season), int(ccfg.get("searches_per_run", 3)), now):
+        try:
+            data = _api("search", {"part": "snippet", "type": "video", "videoDuration": "long",
+                                   "maxResults": 50, "q": q}, key, ttl=0)
+        except QuotaOrKeyError as e:
+            log.warning("watch: YouTube search refused (%s); no more classic searches this run", e)
+            break
+        except Exception as e:
+            log.warning("watch: classic search %r failed: %s", q, str(e).replace(key, "***"))
+            continue
+        report["searches"] += 1
+        con.execute("insert into search_state values (?,?) on conflict(query) do update set last_run=excluded.last_run",
+                    (q, now))
+        cands = {}
+        for it in data.get("items") or []:
+            vid = (it.get("id") or {}).get("videoId")
+            sn = it.get("snippet") or {}
+            title = unescape(sn.get("title", ""))
+            year = classic_year(title)
+            if (vid and vid not in have and mentions(title, team) and not NOT_FIRST_TEAM.search(title)
+                    and year and year < season):
+                cands[vid] = (title, sn.get("channelTitle", ""), _iso(sn.get("publishedAt") or now))
+        try:
+            lengths = _durations(list(cands), key) if cands else {}
+        except QuotaOrKeyError:
+            break
+        for vid, (title, channel_title, pub) in cands.items():
+            if lengths.get(vid, 0) >= min_s:
+                store.upsert_video(con, Video(vid, "search", title, pub))
+                con.execute("update videos set source_name=?, duration_s=? where video_id=?",
+                            (channel_title, lengths[vid], vid))
+                have.add(vid)
+                report["added"] += 1
+        con.commit()
+    con.commit()
+    return report

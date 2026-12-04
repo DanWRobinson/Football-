@@ -9,27 +9,30 @@ from footy.watch.stremio import write_addon
 BASE = "https://example.github.io/Football-"
 
 
-def M(mid, label, ko, sources, replay=False):
+def M(mid, label, ko, sources):
     return {"id": f"bwwatch-{mid}", "label": label, "sub": "Premier League · GW14 · Sun 29 Nov", "ko": ko,
-            "crest": ["9825", "8650"], "sources": sources, "replay": replay}
+            "crest": ["9825", "8650"], "sources": sources}
 
 
 SKY = {"yt": "sky00000001", "name": "Sky Sports"}
 PLC = {"yt": "pl000000001", "name": "Premier League", "note": "May not play in the UK"}
 CAT = {"built": "2026-12-04T18:00:00Z",
-       "provider": {"name": "Sky Go", "url": "https://www.skysports.com/watch/sky-go",
-                    "warn": "This opens Sky Go, which may show the score."},
        "highlights": [{"gw": 14, "label": "Gameweek 14", "matches": [
            M("premier-league-2", "Chelsea v Tottenham", "2026-11-29T12:30:00Z", [SKY]),
-           M("premier-league-1", "Arsenal v Liverpool", "2026-11-29T16:30:00Z", [SKY, PLC], replay=True)]},
+           M("premier-league-1", "Arsenal v Liverpool", "2026-11-29T16:30:00Z", [SKY, PLC])]},
                       {"gw": 13, "label": "Gameweek 13", "matches": [
            M("premier-league-4", "Wolves v Fulham", "2026-11-22T15:00:00Z", [])]}],
        "team": {"name": "Liverpool", "matches": [
-           M("league-cup-8", "Liverpool v Crystal Palace", "2026-12-02T19:45:00Z", [], replay=True),
-           M("premier-league-1", "Arsenal v Liverpool", "2026-11-29T16:30:00Z", [SKY, PLC], replay=True),
+           M("league-cup-8", "Liverpool v Crystal Palace", "2026-12-02T19:45:00Z", []),
+           M("premier-league-1", "Arsenal v Liverpool", "2026-11-29T16:30:00Z", [SKY, PLC]),
            M("champions-league-7", "Liverpool v Real Madrid", "2026-11-25T20:00:00Z",
              [{"yt": "lfc00000001", "name": "Liverpool FC"}])]},
-       "classics": [{"id": "bwwatch-c-lfc00000003-abcdef", "label": "Liverpool v Everton · 2001", "yt": "lfc00000003", "name": "Liverpool FC"}]}
+       "classics": [{"id": "bwwatch-c-srch0000001-abcdef", "label": "Liverpool 3-1 Gladbach 1977", "yt": "srch0000001",
+                     "name": "Retro Reds", "year": 1977, "decade": "1970s"},
+                    {"id": "bwwatch-c-srch0000002-abcdef", "label": "Liverpool 2-1 Gladbach 1978", "yt": "srch0000002",
+                     "name": "Retro Reds", "year": 1978, "decade": "1970s"},
+                    {"id": "bwwatch-c-lfc00000003-abcdef", "label": "Liverpool 1-0 Everton 2001", "yt": "lfc00000003",
+                     "name": "Liverpool FC", "year": 2001, "decade": "2000s"}]}
 
 
 @pytest.fixture
@@ -71,7 +74,7 @@ def test_matches_without_any_stream_are_left_out(out):
     ids = [v["id"] for v in load(out, "meta", "series", "bwwatch-pl.json")["meta"]["videos"]]
     assert "bwwatch-premier-league-4" not in ids
     team_ids = [v["id"] for v in load(out, "meta", "series", "bwwatch-team.json")["meta"]["videos"]]
-    assert "bwwatch-league-cup-8" in team_ids       # replay link alone is enough
+    assert "bwwatch-league-cup-8" not in team_ids
 
 
 def test_ids_are_url_safe(out):
@@ -93,23 +96,26 @@ def test_streams_in_source_order_with_note(out):
     assert s[0]["title"] == "Highlights" and s[1]["title"] == "Highlights — May not play in the UK"
 
 
-def test_replay_stream_carries_warning(out):
-    s = streams(out, "bwwatch-premier-league-1")[-1]
-    assert s == {"externalUrl": "https://www.skysports.com/watch/sky-go", "name": "Sky Go",
-                 "title": "Full replay on Sky Go — may show the score"}
-
-
-def test_no_replay_stream_for_champions_league(out):
-    assert not any("externalUrl" in s for s in streams(out, "bwwatch-champions-league-7"))
+def test_no_external_links(out):
+    for p in (out / "stream" / "series").iterdir():
+        assert not any("externalUrl" in x for x in json.loads(p.read_text())["streams"])
 
 
 def test_classic_stream(out):
     assert streams(out, "bwwatch-c-lfc00000003-abcdef") == [{"ytId": "lfc00000003", "name": "Liverpool FC", "title": "Full match"}]
 
 
-def test_every_file_is_clean(out):
+def test_classics_seasons_are_decades(out):
+    vids = load(out, "meta", "series", "bwwatch-classics.json")["meta"]["videos"]
+    assert [(v["title"], v["season"], v["episode"]) for v in vids] == [
+        ("Liverpool 3-1 Gladbach 1977", 1970, 1), ("Liverpool 2-1 Gladbach 1978", 1970, 2), ("Liverpool 1-0 Everton 2001", 2000, 1)]
+    assert vids[0]["overview"] == "1977 · Retro Reds"
+
+
+def test_every_file_but_classics_is_clean(out):
     for p in out.rglob("*.json"):
-        assert_clean_tree(json.loads(p.read_text()))
+        if p.stem not in ("bwwatch-classics",) and not p.stem.startswith("bwwatch-c-"):
+            assert_clean_tree(json.loads(p.read_text()))
 
 
 def test_posters_written(out):

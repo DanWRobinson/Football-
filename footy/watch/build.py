@@ -46,6 +46,11 @@ def run(out: Path | str, refresh: bool = True, db_path: Path | None = None,
         except Exception as e:
             log.warning("watch: video refresh failed: %s", e)
             report["feeds"] = {"error": str(e)}
+        try:
+            report["classics_search"] = feeds.search_classics(con, cfg)
+        except Exception as e:
+            log.warning("watch: classics search failed: %s", e)
+            report["classics_search"] = {"error": str(e)}
     report["matched"] = match_all(con, cfg)
     cat = build_catalog(con, cfg, now_utc)
     write_catalog(cat, out)
