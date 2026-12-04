@@ -191,3 +191,20 @@ def test_same_classic_game(a, b, same):
     from footy.watch.match import classic_key, same_game
     ka, kb = classic_key(a, "Liverpool"), classic_key(b, "Liverpool")
     assert same_game(ka, kb) is same, (ka, kb)
+
+
+@pytest.mark.parametrize("a,b,same", [
+    ("Liverpool - Borussia Dortmund 1965/1966 Cup Winners Cup Final", "UEFA Cup Winners Cup 1966 Final Borussia Dortmund vs FC Liverpool", True),
+    ("Liverpool v Everton 1984-85", "Liverpool v Everton 1985 FA Cup", False),      # season spans need the same competition
+])
+def test_same_classic_game_across_season_years(a, b, same):
+    from footy.watch.match import classic_key, same_game
+    assert same_game(classic_key(a, "Liverpool"), classic_key(b, "Liverpool")) is same
+
+
+@pytest.mark.parametrize("title", ["August 23, 2025 - Liverpool FULL SHOW", "Liverpool v Everton 1989 WATCHALONG",
+                                   "Liverpool 1977 European Cup final reaction", "Liverpool podcast 2019 special"])
+def test_shows_and_watchalongs_are_not_classics(con, title):
+    _search(con, "srch0000004", title, 100)
+    match_all(con, load_config(), season=2026)
+    assert _row(con, "srch0000004")[0] == "other"

@@ -72,7 +72,7 @@ def build_catalog(con, cfg: dict, now_utc: str) -> dict:
         label = label or ""
         words = set(normalise(label).split())
         year, key = classic_year(label), classic_key(label, team)
-        if (not year or NOT_A_MATCH.search(label) or any(vid == raw or (ws and ws <= words) for raw, ws in excl)
+        if (not year or not key[1] or NOT_A_MATCH.search(label) or any(vid == raw or (ws and ws <= words) for raw, ws in excl)
                 or any(same_game(key, k) or normalise(label) == l for k, l in kept)):
             continue
         kept.append((key, normalise(label)))

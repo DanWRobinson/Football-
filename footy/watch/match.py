@@ -29,7 +29,8 @@ RETRO = re.compile(r"\b(classic|throwback|rewind|on this day|flashback|archive)\
 # long videos about Liverpool that aren't one match: season reviews, TV round-ups, goal reels
 NOT_A_MATCH = re.compile(r"season review|review of the season|match of the day|\bmotd\b|goals of|all the goals|"
                          r"every goal|best goals|compilation|documentary|the story of|\bmontage\b|\btribute\b|"
-                         r"\btop \d+\b", re.I)
+                         r"\btop \d+\b|watch ?along|reaction|podcast|\bshow\b|live stream|press conference|preview|fan ?cam",
+                         re.I)
 # competitions named in old titles, to tell two games against the same club in one year apart
 CLASSIC_COMPS = [("cwc", r"cup winners|\becwc\b"), ("ec", r"european cup|champions league|\becc\b|copa de europa"),
                  ("uefa", r"uefa cup|europa league"), ("sc", r"super cup"), ("cs", r"charity shield|community shield"),
@@ -109,7 +110,7 @@ def _classic(title: str, team: str, season: int) -> str | None:
     with the score in its title must never reach the Classics tab."""
     year = classic_year(title)
     if (not year or year >= season or NOT_FIRST_TEAM.search(title) or NOT_A_MATCH.search(title)
-            or not mentions(title, team)):
+            or not mentions(title, team) or not classic_key(title, team)[1]):
         return None
     return classic_title(title) or None
 
@@ -138,8 +139,11 @@ def classic_key(title: str, team: str) -> tuple:
 
 
 def same_game(a: tuple, b: tuple) -> bool:
-    """Same year and opponent, and no competition or leg that tells them apart."""
-    if not a[0] or not a[1] or a[:2] != b[:2]:
+    """Same opponent and year (or the next year, when both name the same competition: "1965/66"
+    and "1966"), and no competition or leg that tells them apart."""
+    if not a[0] or not a[1] or a[1] != b[1] or not b[0]:
+        return False
+    if a[0] != b[0] and not (abs(a[0] - b[0]) == 1 and a[2] and a[2] == b[2]):
         return False
     return all(x is None or y is None or x == y for x, y in zip(a[2:], b[2:]))
 
