@@ -16,7 +16,7 @@ reach. This project replaces that with **official, licensed sources only**.
 1. **Highlights, every PL match** of the current season, from official YouTube uploads,
    grouped by gameweek, newest gameweek first.
 2. **Liverpool full replays**: every Liverpool match (all competitions) listed with a button that
-   opens the replay on the paid service Dan subscribes to (default LFCTV GO; configurable).
+   opens the replay on the paid service Dan subscribes to (Sky Go; configurable).
 3. **Classics**: free official full-match uploads of past Liverpool games (LFC and Premier League
    YouTube channels).
 4. **No spoilers before pressing play**, on both front ends: no score, no thumbnail from the
@@ -27,7 +27,7 @@ reach. This project replaces that with **official, licensed sources only**.
 
 - Hosting, downloading, re-streaming or proxying any video.
 - Any unlicensed source, including the sites above or Stremio torrent/debrid add-ons.
-- Deep links into a specific LFCTV GO match page (their URLs aren't predictable); v1 links to the
+- Deep links into a specific Sky Go match page (their URLs aren't predictable); v1 links to the
   service's replay area, labelled with the fixture.
 - Showing scores at all in v1 (no "reveal score" button).
 - Search inside Stremio, accounts, push notifications.
@@ -99,7 +99,7 @@ Liverpool (`name`, `url`, e.g. LFCTV GO); team for full replays (`favourite_team
 
 Separate page, own home-screen icon/name ("Watch"). Tabs: **Highlights** (gameweek groups,
 each fixture a row: crests, "Home v Away", date; "Not up yet" when no video), **Liverpool**
-(every match; "Highlights" and "Full replay on LFCTV GO" buttons), **Classics**.
+(every match; "Highlights" and "Full replay on Sky Go" buttons), **Classics**.
 
 Playback without spoilers:
 - No YouTube thumbnail; rows use club crests and our own label.
@@ -123,7 +123,7 @@ Install URL: `https://<pages-host>/stremio/manifest.json`. GitHub Pages sends
   descriptions from YouTube.
 - `stream/series/<episode-id>.json` — `{ "ytId": "<videoId>", "title": "Highlights" }` (Stremio
   plays it natively, no YouTube UI); for Liverpool also
-  `{ "externalUrl": "<replay provider url>", "title": "Full replay on LFCTV GO" }`.
+  `{ "externalUrl": "<replay provider url>", "title": "Full replay on Sky Go" }`.
 
 ### Schedule and publishing
 
@@ -146,17 +146,21 @@ page renders and contains no scoreline pattern.
   RSS is the fallback when the key is missing or the daily quota (10,000 units) runs out. Use
   `playlistItems.list` on each channel's uploads playlist (1 unit/call), not `search.list`
   (100 units), so back-filling the season and the classics fits easily in the quota.
-- **Replay service**: not chosen yet. Default: LFCTV GO, **Premier League matches only**. Set in
-  `config/watch.yaml` (`provider.name`, `provider.url`, `provider.competitions`), so it can
-  change without code.
-- **Warning before leaving**: tapping "Full replay" shows one line first, "This opens LFCTV GO,
+- **Replay service: Sky Go** (Dan subscribes). Sky Go only carries replays of games **Sky
+  showed**: most Premier League games and the League Cup. TNT's Premier League games and the
+  Champions League aren't on it. The button appears on Liverpool's Premier League and League Cup
+  matches. If the builder can tell the UK broadcaster from FotMob's TV listings, show the button
+  only on Sky games. Otherwise show it on all of them, labelled "Full replay on Sky Go (if Sky
+  showed it)". Set in `config/watch.yaml` (`provider.name`, `provider.url`,
+  `provider.competitions`), so it can change without code.
+- **Warning before leaving**: tapping "Full replay" shows one line first, "This opens Sky Go,
   which may show the score", with Continue / Cancel. In Stremio the stream's title carries the
   same warning, because an `externalUrl` stream can't show a dialog.
 
 ## My calls (Claude), open to correction
 
-- Sky Sports Football as primary highlight channel, PL channel as fallback; LFCTV GO as default
-  replay provider.
+- Sky Sports Football as primary highlight channel, PL channel as fallback; Sky Go as the replay
+  provider (Dan's subscription).
 - Liverpool tab covers all competitions; Highlights tab is PL only.
 - No scores anywhere in v1.
 - **Liverpool's non-PL highlights** come from Liverpool's official channel (LFCTV), which posts
