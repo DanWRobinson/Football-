@@ -572,14 +572,15 @@ def build(out: Path | str = "site/index.html", days: int = 7, min_edge: float = 
             fair[f"fair_{k}"] = 1 / fair[k]
         fair["league_name"] = fair.league.map(ln)
     sections["Value"] = (
-        '<div class="card"><p><b>Read this first.</b> Backtests (Backtest tab) show the bookmakers&#39; '
+        '<p class="note"><b>Read this first.</b> Backtests (Backtest tab) show the bookmakers&#39; '
         "prices are sharper than this model in every league, and betting every raw 5%+ model edge lost money "
         "last season. Market-adjusted mode blends 30% model / 70% market so only bets that still look good "
-        "survive - treat them as a shortlist to research (team news, line-ups), not as tips.</p></div>"
+        "survive - treat them as a shortlist to research (team news, line-ups), not as tips.</p>"
         '<p class="note">Probability × price − 1 = edge. Expected goals already allow for listed '
         "injuries and suspensions. Bet365 prices are football-data's snapshot (usually a day or two before "
         "kick-off) - always check the live price; tap <b>Check ›</b> to re-price any bet in the Match tab.</p>"
-        f'<div class="fbar{"" if has_prices else " hide"}"><label>Min edge %<input id="vMin" type="number" value="{int(min_edge * 100)}" step="1"></label>'
+        '<p class="warn">A shortlist to research, not tips: the market is usually sharper than the model.</p>'
+        f'<div class="fbar collapse{"" if has_prices else " hide"}"><label>Min edge %<input id="vMin" type="number" value="{int(min_edge * 100)}" step="1"></label>'
         '<label>Prices<select id="vBook"><option value="b365">Bet365</option><option value="best">Best available</option>'
         '</select></label>'
         '<label>Probability<select id="vMode"><option value="adj">Market-adjusted (recommended)</option>'
@@ -588,7 +589,7 @@ def build(out: Path | str = "site/index.html", days: int = 7, min_edge: float = 
         f'<label>League<select id="vLg"><option value="">All</option>{lgo}</select></label>'
         '<label>Max odds<input id="vMax" type="number" value="8" step="0.5"></label>'
         '<label>Search<input id="vQ" type="search" placeholder="Team"></label>'
-        '<span class="sub" id="vCount"></span></div><div id="vbox"></div>'
+        '</div><p class="sub" id="vCount"></p><div id="vbox"></div>'
         '<details id="mvBox"><summary>Price movers</summary><p class="note">How the market\'s fair probability has '
         "moved since we first saw each price (Pinnacle / exchanges, margin removed). <b>Shortening</b> = money has come "
         "for it; <b>drifting</b> = money against. A pick drifting away from you is worth a second look.</p>"

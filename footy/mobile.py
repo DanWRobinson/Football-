@@ -275,6 +275,6 @@ def app_name() -> str:
 
 def head() -> str:
     return ('<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">'
-            '<meta name="theme-color" content="#0b6e4f">'
+            '<meta name="theme-color" content="#0b0d10">'
             f'<meta name="apple-mobile-web-app-title" content="{html.escape(app_name())}">'
-            '<meta name="apple-mobile-web-app-status-bar-style" content="default">')
+            '<meta name="apple-mobile-web-app-status-bar-style" content="black">')
