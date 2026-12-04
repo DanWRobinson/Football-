@@ -17,7 +17,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 170
     env:
@@ -29,6 +33,7 @@ jobs:
       FOTMOB_MAX_MATCHES_PREV: "25"     # last season (back-fills more slowly)
       FOOTY_TIME_BUDGET: "6000"         # 100 min: skip remaining slow fetches so the job always finishes
       PYTHONUNBUFFERED: "1"
+      NODE_PATH: ${{ github.workspace }}/node_modules
       UNDERSTAT_MAX_MATCHES: "100"
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +74,16 @@ jobs:
           python -m footy report --out site/index.html
           mkdir -p site/download && cp data/footy.db site/download/footy.db || true
           python -m footy tickets ics --out site/lfc-tickets.ics || true
+
+      # open the real page in a browser before publishing: no script errors, nothing cut off
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check page in a browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+          FOOTY_PAGE=site/index.html python -m pytest -q tests/test_page_browser.py
 
       # save the data store AFTER the report: building it logs the track-record snapshots
       - uses: actions/cache/save@v4

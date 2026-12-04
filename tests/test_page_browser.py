@@ -2,6 +2,8 @@
 or sideways scrolling. Skipped when Node + Playwright aren't installed."""
 import datetime as dt
 import json
+import os
+from pathlib import Path
 import shutil
 import subprocess
 
@@ -27,14 +29,17 @@ def _has_playwright() -> bool:
     return subprocess.run(["node", "-e", "require('playwright')"], capture_output=True).returncode == 0
 
 
-@pytest.mark.skipif(not _has_playwright(), reason="needs node + playwright")
+@pytest.mark.skipif(not _has_playwright() and not os.environ.get("CI"), reason="needs node + playwright")
 def test_every_screen_renders_in_a_browser(tmp_path, monkeypatch):
-    from footy import config, report
-    from footy.demo import build
-    path = tmp_path / "demo.db"
-    build(str(path), today=dt.date.today())
-    monkeypatch.setattr(config, "DB_PATH", path)
-    page = report.build(tmp_path / "site" / "index.html")
+    if os.environ.get("FOOTY_PAGE"):            # CI: check the real page that's about to be published
+        page = Path(os.environ["FOOTY_PAGE"]).resolve()
+    else:
+        from footy import config, report
+        from footy.demo import build
+        path = tmp_path / "demo.db"
+        build(str(path), today=dt.date.today())
+        monkeypatch.setattr(config, "DB_PATH", path)
+        page = report.build(tmp_path / "site" / "index.html")
     js = tmp_path / "check.js"
     js.write_text(SCRIPT)
     out = subprocess.run(["node", str(js), str(page)], capture_output=True, text=True, timeout=180)
