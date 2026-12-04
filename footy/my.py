@@ -67,7 +67,7 @@ def squad(con) -> tuple[pd.DataFrame, float]:
     for i, s in enumerate(cfg["squad"]):
         cand = players[players.key == _plain(s["name"])]
         if len(cand) > 1 and s.get("next"):
-            cand = cand[cand.team_id.map(nxt).str.upper() == str(s["next"]).upper()] if not cand.empty else cand
+            cand = cand[cand.team_id.map(nxt).fillna("").astype(str).str.upper() == str(s["next"]).upper()] if not cand.empty else cand
         if cand.empty:
             continue
         rows.append(dict(id=int(cand.id.iloc[0]), captain=bool(s.get("captain")), vice=bool(s.get("vice")),

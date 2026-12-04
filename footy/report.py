@@ -494,6 +494,18 @@ def _json(obj) -> str:
     return json.dumps(conv(obj), separators=(",", ":")).replace("</", "<\\/")
 
 
+def _uk_time(date, hhmm):
+    """Stored kick-offs are UTC; show them in UK time."""
+    if not isinstance(hhmm, str):
+        return None
+    from zoneinfo import ZoneInfo
+    try:
+        t = dt.datetime.fromisoformat(f"{str(date)[:10]}T{hhmm}").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return hhmm
+    return t.astimezone(ZoneInfo("Europe/London")).strftime("%H:%M")
+
+
 def build(out: Path | str = "site/index.html", days: int = 7, min_edge: float = 0.05) -> Path:
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -539,7 +551,7 @@ def build(out: Path | str = "site/index.html", days: int = 7, min_edge: float = 
             data["fixtures"].append({
                 "id": r.match_id, "lg": r.league, "day": r.day, "h": r.home, "a": r.away,
                 "xh": r.xg_home, "xa": r.xg_away, "nh": r.get("news_home") or "", "na": r.get("news_away") or "",
-                "ko": r.kickoff if isinstance(r.kickoff, str) else None,
+                "ko": _uk_time(r.date, r.kickoff), "kt": f"{str(r.date)[:10]}T{r.kickoff}:00Z" if isinstance(r.kickoff, str) else None,
                 "ch": r.get("corners_h"), "ca": r.get("corners_a"),
                 "b365": {k: e["b365"] for k, e in (r.get("px") or {}).items() if e.get("b365")},
                 "px": {k: [round(e["best"], 2), e.get("best_book")] for k, e in (r.get("px") or {}).items()

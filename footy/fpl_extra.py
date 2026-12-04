@@ -89,6 +89,8 @@ def chip_planner(xp: pd.DataFrame, squad_ids: list[int], gws: list[int], fixture
         blank = 20 - int(counts.gt(0).sum())
         xi = best_xi(sq, col)
         starters = sq[sq.id.isin(xi)]
+        if starters.empty:   # no legal XI from the projected players - skip this week
+            continue
         bench = sq[~sq.id.isin(xi)]
         mine = float(starters[col].sum() + starters[col].max())
         top = starters.sort_values(col, ascending=False).iloc[0]

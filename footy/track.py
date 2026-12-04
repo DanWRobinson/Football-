@@ -129,7 +129,7 @@ def score(con) -> dict:
         vl["adj_edge"] = vl.pb.fillna(vl.p) * vl.price - 1
         vl["raw_edge"] = vl.p * vl.price - 1
         vl["share"] = [_settle(k, h, a) for k, h, a in zip(vl.sel_key, vl.hg, vl.ag)]
-        vl["pnl"] = [0.0 if s is None else (s * (pr - 1) if s > 0 else s) for s, pr in zip(vl.share, vl.price)]
+        vl["pnl"] = [0.0 if pd.isna(s) else (s * (pr - 1) if s > 0 else s) for s, pr in zip(vl.share, vl.price)]
         clo = closing(con, list(vl.match_id.unique()))
         vl["clv"] = [pr / clo[(m_, k)] - 1 if (m_, k) in clo else np.nan for m_, k, pr in zip(vl.match_id, vl.sel_key, vl.price)]
         ok = vl.price <= MAX_PRICE
@@ -186,7 +186,7 @@ def section(con) -> str:
     b = s.get("bets_adj")
     if b is not None and len(b):
         recent = b.sort_values("date", ascending=False).head(20).copy()
-        recent["result"] = ["won" if x and x > 0.6 else "half won" if x and x > 0 else "refund" if x is None
+        recent["result"] = ["refund" if pd.isna(x) else "won" if x > 0.6 else "half won" if x > 0
                             else "half lost" if x > -0.6 else "lost" for x in recent.share]
         recent["score"] = recent.hg.astype(str) + "-" + recent.ag.astype(str)
         h.append("<details><summary>Recent flagged bets</summary>" + table(recent, [

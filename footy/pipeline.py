@@ -155,7 +155,10 @@ def recanonicalise(con) -> int:
             continue
         new_id = f"{lg}|{date}|{nh}|{na}"
         exists = con.execute("SELECT 1 FROM matches WHERE match_id=?", (new_id,)).fetchone()
-        for t in ("team_match_stats", "odds", "source_map", "availability"):
+        for t in ("team_match_stats", "odds", "source_map", "availability", "pred_log", "value_log"):
+            if t in ("pred_log", "value_log") and not con.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (t,)).fetchone():
+                continue
             con.execute(f"UPDATE OR IGNORE {t} SET match_id=? WHERE match_id=?", (new_id, mid))
             con.execute(f"DELETE FROM {t} WHERE match_id=?", (mid,))
         if exists:
@@ -347,7 +350,10 @@ def store_odds_api(con, lg: str, events: list[dict]) -> int:
                  hk, ak)).fetchall()
             rows = [r for r in rows if r[0].split("|")[2] == hk or r[0].split("|")[3] == ak]
             if len(rows) == 1:
-                mid = rows[0][0]
+                _, _, rh, ra = rows[0][0].split("|")
+                other, raw = (ra, e["away"]) if rh == hk else (rh, e["home"])
+                if best_match(raw, [other], cutoff=0.6):
+                    mid = rows[0][0]
         if not mid or not e["rows"]:
             continue
         con.execute("DELETE FROM odds WHERE match_id=? AND book LIKE 'oa:%'", (mid,))

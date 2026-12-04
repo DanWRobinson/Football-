@@ -63,6 +63,19 @@ def _parse_date(s: pd.Series) -> pd.Series:
     return d.fillna(d2)
 
 
+def uk_to_utc(day, hhmm: str) -> str | None:
+    """football-data.co.uk times are UK local; everything else in the store is UTC."""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+    try:
+        h, m = (int(x) for x in hhmm.strip()[:5].split(":"))
+        local = _dt.datetime(day.year, day.month, day.day, h, m, tzinfo=ZoneInfo("Europe/London"))
+    except (ValueError, TypeError):
+        return None
+    utc = local.astimezone(_dt.timezone.utc)
+    return utc.strftime("%H:%M") if utc.date() == local.date() else local.strftime("%H:%M")
+
+
 def parse_csv(text: str, lg: League, season: int | None, division: str | None = None) -> list[MatchRecord]:
     df = pd.read_csv(io.StringIO(text), on_bad_lines="skip")
     df.columns = [c.strip().lstrip("﻿") for c in df.columns]
@@ -91,7 +104,7 @@ def parse_csv(text: str, lg: League, season: int | None, division: str | None = 
             home=str(r["HomeTeam"]).strip(), away=str(r["AwayTeam"]).strip(),
             home_goals=int(r["FTHG"]) if played else None,
             away_goals=int(r["FTAG"]) if played else None,
-            kickoff=str(r["Time"]) if "Time" in r and pd.notna(r.get("Time")) else None,
+            kickoff=uk_to_utc(r["_date"], str(r["Time"])) if "Time" in r and pd.notna(r.get("Time")) else None,
             home_stats=hs, away_stats=as_, odds=_odds_from_row(r),
             referee=str(r["Referee"]).strip() if "Referee" in r and pd.notna(r.get("Referee")) else None,
         ))

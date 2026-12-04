@@ -365,6 +365,10 @@ function marketList(c){const M=matrix(c.lh,c.la,c.rho),hn=c.hn,an=c.an,out=[];
  out.M=M;return out}
 function ctxFor(f,lh,la){return{lh:lh??f.xh,la:la??f.xa,rho:(D.ratings[f.lg]||{}).rho||-0.05,h1:(D.h1||{})[f.lg],ch:f.ch,ca:f.ca,hn:nm(f.h),an:nm(f.a)}}
 function fxById(id){return D.fixtures.find(x=>x.id===id)}
+function started(f){return !!(f&&f.kt&&new Date(f.kt)<new Date())}
+/* "This weekend" = the first Fri-Mon run in the fixture list, not every Fri-Mon in the next 7 days */
+const WKD=(()=>{const ds=[...new Set(D.fixtures.map(f=>f.day))];const i=ds.findIndex(d=>/^(Fri|Sat|Sun|Mon)/.test(d));if(i<0)return new Set();
+ const out=new Set();for(let j=i;j<ds.length&&/^(Fri|Sat|Sun|Mon)/.test(ds[j]);j++)out.add(ds[j]);return out})();
 function pHDA(f){const m=marketList(ctxFor(f));const g=k=>m.find(x=>x.k===k).p;return[g('H'),g('D'),g('A'),g('O2.5'),g('BTTS')]}
 function probBar(h,d,a){return`<div class="bar"><i class="h" style="width:${100*h}%"></i><i class="d" style="width:${100*d}%"></i><i class="a" style="width:${100*a}%"></i></div>`}
 function formPills(t,n=5){const d=(D.teams||{})[t];if(!d)return'';return d.m.slice(-n).map(x=>{const r=x[4]>x[5]?'W':x[4]==x[5]?'D':'L';return`<span class="pill ${r}">${r}</span>`}).join('').replace(/^/,'<span class="pills">')+'</span>'}
@@ -390,7 +394,7 @@ function fxCard(f){const [h,d,a,o,b]=pHDA(f);const news=(f.nh||f.na)?' · <span 
   ['cs','Clean sheets'],['wtn','Win to nil'],['goals','Most goals expected'],['corners','Corners over 9.5']];
  $('#rkCat').innerHTML=CATS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
  const days=[...new Set(D.fixtures.map(f=>f.day))];
- const wkd=d=>/^(Fri|Sat|Sun|Mon)/.test(d);
+ const wkd=d=>WKD.has(d);
  $('#rkWhen').innerHTML='<option value="all">Next 7 days</option>'+(days.some(wkd)?'<option value="wkd">This weekend (Fri–Mon)</option>':'')+days.map(d=>`<option value="${d}">${d}</option>`).join('');
  $('#rkCat').value=LS.get('rkCat','win');$('#rkWhen').value=LS.get('rkWhen','all');if(!$('#rkWhen').value)$('#rkWhen').value='all';
  let lg=LS.get('rkLg','');const lgs=[...new Set(D.fixtures.map(f=>f.lg))];
@@ -414,7 +418,7 @@ function fxCard(f){const [h,d,a,o,b]=pHDA(f);const news=(f.nh||f.na)?' · <span 
    else if(cat==='goals')add(null,`${(f.xh+f.xa).toFixed(2)} goals expected`,f.xh+f.xa,{val:true,note:`${f.xh.toFixed(1)}–${f.xa.toFixed(1)} · O2.5 ${pc(g('O2.5'))}`})}
   return R.sort((a,b)=>b.p-a.p).slice(0,25)}
  function draw(){const cat=$('#rkCat').value,w=$('#rkWhen').value;LS.set('rkCat',cat);LS.set('rkWhen',w);
-  const fx=D.fixtures.filter(f=>(!lg||f.lg===lg)&&(w==='all'||(w==='wkd'?wkd(f.day):f.day===w)));
+  const fx=D.fixtures.filter(f=>!started(f)&&(!lg||f.lg===lg)&&(w==='all'||(w==='wkd'?wkd(f.day):f.day===w)));
   const R=rows(cat,fx);
   out.innerHTML=R.length?R.map((r,i)=>{const x=r.key?((r.f.px||{})[r.key]):null,e=x?r.p*x[0]-1:null,mv=r.key?mvTag(r.f.id,r.key,true):'';
    return`<div class="mrow" data-fx="${r.f.id}"${r.key?` data-mk="${r.key}"`:''} style="cursor:pointer"><span style="width:22px;color:var(--muted);font-weight:700">${i+1}</span>
@@ -429,8 +433,8 @@ function fxCard(f){const [h,d,a,o,b]=pHDA(f);const news=(f.nh||f.na)?' · <span 
 (()=>{const out=$('#acOut');if(!out)return;
  const B=D.value.filter(v=>v.book==='b365'&&(v.market==='1X2'||v.market==='Over/Under')&&v.price>1);
  const P=v=>v.pb!=null?v.pb:v.p;
- const days=[...new Set(B.map(v=>v.day))].sort((a,b)=>(fxById(B.find(v=>v.day===a).id)||{}).ko>(fxById(B.find(v=>v.day===b).id)||{}).ko?1:-1);
- const wkd=d=>/^(Fri|Sat|Sun|Mon)/.test(d);
+ const order=[...new Set(D.fixtures.map(f=>f.day))],days=[...new Set(B.map(v=>v.day))].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+ const wkd=d=>WKD.has(d);
  $('#acN').innerHTML=[2,3,4,5,6,8,10].map(n=>`<option value="${n}">${n}-fold</option>`).join('');
  $('#acWhen').innerHTML='<option value="all">Next 7 days</option>'+(days.some(wkd)?'<option value="wkd">This weekend (Fri–Mon)</option>':'')+days.map(d=>`<option value="${d}">${d}</option>`).join('');
  const ids=['acN','acWhen','acMk','acRange','acBoost'],dflt={acN:'4',acWhen:days.some(wkd)?'wkd':'all',acMk:'all',acRange:'1.3-3',acBoost:''};
@@ -446,7 +450,7 @@ function fxCard(f){const [h,d,a,o,b]=pHDA(f);const news=(f.nh||f.na)?' · <span 
  function draw(){for(const k of ids)LS.set(k,$('#'+k).value);
   const n=parseInt($('#acN').value),w=$('#acWhen').value,mk=$('#acMk').value,[lo,hi]=$('#acRange').value.split('-').map(Number),
    boost=Math.max(parseFloat($('#acBoost').value)||0,0)/100;
-  const pool=B.filter(v=>(w==='all'||(w==='wkd'?wkd(v.day):v.day===w))&&(mk==='all'||(mk==='1x2'?v.market==='1X2':v.market==='Over/Under'))&&v.price>=lo&&v.price<=hi&&fxById(v.id)&&!(fxById(v.id).ko&&new Date(fxById(v.id).ko)<new Date()));
+  const pool=B.filter(v=>(w==='all'||(w==='wkd'?wkd(v.day):v.day===w))&&(mk==='all'||(mk==='1x2'?v.market==='1X2':v.market==='Over/Under'))&&v.price>=lo&&v.price<=hi&&fxById(v.id)&&!started(fxById(v.id)));
   if(!pool.length){out.innerHTML='<div class="card"><p class="note">No Bet365 prices in this window yet - football-data.co.uk usually publishes them a day or two before each round.</p></div>';return}
   const seen=new Set();let h='';built={};
   for(const [st,title,how] of STY){const legs=pick(st,n,pool);const key=legs.map(v=>v.id+v.mkkey).sort().join();
@@ -465,7 +469,8 @@ function fxCard(f){const [h,d,a,o,b]=pHDA(f);const news=(f.nh||f.na)?' · <span 
   out.innerHTML=h}
  out.addEventListener('click',e=>{const t=e.target.closest('[data-actrack]'),s=e.target.closest('[data-acslip]');if(!t&&!s)return;e.stopPropagation();
   const legs=built[(t||s).dataset[t?'actrack':'acslip']];if(!legs)return;
-  if(s){LS.set('slip',legs.map(v=>({id:v.id,mk:v.mkkey})));show('builder');return}
+  if(s){const cur=LS.get('slip',[]);for(const v of legs)if(!cur.some(x=>x.id===v.id&&x.mk===v.mkkey))cur.push({id:v.id,mk:v.mkkey});
+   LS.set('slip',cur);show('builder');return}
   const boost=Math.max(parseFloat($('#acBoost').value)||0,0)/100,o0=legs.reduce((a,v)=>a*v.price,1),o=+(1+(o0-1)*(1+boost)).toFixed(2),
    stake=bankroll()?Math.max(+(Math.min(Math.max((legs.reduce((a,v)=>a*P(v),1)*o-1)/(o-1),0)*0.25,0.02)*bankroll()).toFixed(2),1):1;
   const b=loadBets();b.push({legs:legs.map(v=>({id:v.id,mk:v.mkkey,label:v.sel,match:v.match,day:v.day})),label:legs.length+'-fold acca (Bet365)',day:legs[0].day,
