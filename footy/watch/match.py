@@ -26,6 +26,24 @@ COMP_HINTS = [("carabao", "league-cup"), ("league cup", "league-cup"), ("efl cup
 NOT_FIRST_TEAM = re.compile(r"\b(women|wsl|u1[789]s?|u2[13]s?|academy|legends|premier league 2|pl2|youth|reserves)\b", re.I)
 # looking back at an old game: never a source for this season's fixture
 RETRO = re.compile(r"\b(classic|throwback|rewind|on this day|flashback|archive)\b", re.I)
+# long videos about Liverpool that aren't one match: season reviews, TV round-ups, goal reels
+NOT_A_MATCH = re.compile(r"season review|review of the season|match of the day|\bmotd\b|goals of|all the goals|"
+                         r"every goal|best goals|compilation|documentary|the story of|\bmontage\b|\btribute\b|"
+                         r"\btop \d+\b", re.I)
+# competitions named in old titles, to tell two games against the same club in one year apart
+CLASSIC_COMPS = [("cwc", r"cup winners|\becwc\b"), ("ec", r"european cup|champions league|\becc\b|copa de europa"),
+                 ("uefa", r"uefa cup|europa league"), ("sc", r"super cup"), ("cs", r"charity shield|community shield"),
+                 ("lc", r"league cup|milk cup|littlewoods|rumbelows|coca cola cup|worthington|carling|carabao"),
+                 ("fa", r"fa cup")]
+LEGS = [(1, r"\b(1st|first) leg\b"), (2, r"\b(2nd|second) leg\b")]
+# old European opponents the alias table doesn't know (club keys of names.ALIASES cover the rest)
+EXTRA_TERMS = {"m gladbach": {"monchengladbach", "borussia monchengladbach", "gladbach"},
+               "club brugge": {"bruges", "brugge"}, "inter": {"internazionale", "inter milan"}}
+EXTRA_CLUBS = ["zurich", "juventus", "real madrid", "arsenal", "everton", "chelsea",
+               "tottenham", "man city", "aston villa", "nottingham forest", "derby", "ipswich", "qpr", "west ham",
+               "leicester", "southampton", "sunderland", "norwich", "coventry", "wimbledon", "bournemouth",
+               "barcelona", "bayern", "ajax", "porto", "anderlecht", "standard liege", "ferencvaros",
+               "honved", "dinamo tbilisi", "aberdeen", "celtic", "olympiakos", "alaves", "basel"]
 
 
 def kind_of(title: str) -> str:
@@ -90,9 +108,40 @@ def _classic(title: str, team: str, season: int) -> str | None:
     """Label for an old full match, or None. Needs a year before this season: a recent upload
     with the score in its title must never reach the Classics tab."""
     year = classic_year(title)
-    if not year or year >= season or NOT_FIRST_TEAM.search(title) or not mentions(title, team):
+    if (not year or year >= season or NOT_FIRST_TEAM.search(title) or NOT_A_MATCH.search(title)
+            or not mentions(title, team)):
         return None
     return classic_title(title) or None
+
+
+@lru_cache(maxsize=None)
+def _clubs() -> tuple[tuple[str, frozenset[str]], ...]:
+    names = sorted({canonical(c) for c in [*ALIASES.values(), *EXTRA_CLUBS]})
+    return tuple((c, team_terms(c) | {c} | EXTRA_TERMS.get(c, set())) for c in names)
+
+
+def classic_key(title: str, team: str) -> tuple:
+    """(year, opponent, competition, leg) of an old game, from its title; parts it can't tell are None."""
+    text = normalise(title)
+    mine = _spans(text, team_terms(team))
+    own = canonical(team)
+    best = None
+    for club, terms in _clubs():
+        if club == own:
+            continue
+        for a, b in _spans(text, terms):
+            if all(b <= x or y <= a for x, y in mine) and (best is None or (a, a - b) < best[0]):
+                best = ((a, a - b), club)
+    comp = next((k for k, rx in CLASSIC_COMPS if re.search(rx, text)), None)
+    leg = next((k for k, rx in LEGS if re.search(rx, text)), None)
+    return classic_year(title), best and best[1], comp, leg
+
+
+def same_game(a: tuple, b: tuple) -> bool:
+    """Same year and opponent, and no competition or leg that tells them apart."""
+    if not a[0] or not a[1] or a[:2] != b[:2]:
+        return False
+    return all(x is None or y is None or x == y for x, y in zip(a[2:], b[2:]))
 
 
 def match_all(con, cfg: dict, season: int | None = None) -> dict[str, int]:

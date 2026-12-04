@@ -164,3 +164,30 @@ def test_official_full_match_this_season_is_not_a_classic(con):
     store.upsert_video(con, Video("lfc00000096", "@LiverpoolFC", "Full match: Liverpool v Leeds 2026 friendly", "2026-08-01T09:00:00Z"))
     match_all(con, load_config(), season=2026)
     assert _row(con, "lfc00000096")[0] == "other"
+
+
+@pytest.mark.parametrize("title", [
+    "Liverpool F.C 1976/77 Season Review",
+    "1978/79 - Match Of The Day (Everton v Liverpool & Wolves v Man Utd - 28.10.78)",
+    "1996 01 20 MOTD Liverpool v Leeds United Newcastle Utd v Bolton Wanderers",
+    "Liverpool 1980s - all the goals",
+])
+def test_search_results_that_are_not_one_match_rejected(con, title):
+    _search(con, "srch0000003", title, 100)
+    match_all(con, load_config(), season=2026)
+    assert _row(con, "srch0000003")[0] == "other"
+
+
+@pytest.mark.parametrize("a,b,same", [
+    ("08 05 1971 FA Cup Final Arsenal v Liverpool ITV HD AI", "1971 FA Cup Final | Arsenal vs. Liverpool", True),
+    ("04 05 1974 Liverpool v Newcastle Utd ITV HD AI", "LIVERPOOL FC vs NEWCASTLE UNITED (1974 - FA CUP)", True),
+    ("ECC 1964-65. Quarter-finals. Decisive match. Liverpool FC - FC Köln.", "Liverpool FC vs. 1. FC Köln (1964) | Replay", True),
+    ("Liverpool v Everton 1984 Milk Cup Final", "Everton v Liverpool 1984 Charity Shield", False),
+    ("Inter v Liverpool 1965 European Cup semi-final 1st leg", "Liverpool v Inter 1965 European Cup semi-final 2nd leg", False),
+    ("Liverpool v Everton 1984", "Liverpool v Newcastle 1984", False),
+    ("Liverpool v Everton 1984", "Liverpool v Everton 1986", False),
+])
+def test_same_classic_game(a, b, same):
+    from footy.watch.match import classic_key, same_game
+    ka, kb = classic_key(a, "Liverpool"), classic_key(b, "Liverpool")
+    assert same_game(ka, kb) is same, (ka, kb)
