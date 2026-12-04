@@ -64,9 +64,10 @@ def build_catalog(con, cfg: dict, now_utc: str) -> dict:
     team_fx = sorted((f for f in played if team_key in (canonical(f.home), canonical(f.away))),
                      key=lambda f: f.kickoff_utc, reverse=True)
 
-    classics = [{"id": safe_id("c-" + vid), "label": label, "yt": vid}
-                for vid, label in con.execute("select video_id, label from videos where kind='classic' "
-                                              "order by published_utc desc")]
+    classics = [{"id": safe_id("c-" + vid), "label": label, "yt": vid,
+                 "name": chans.get(handle, {}).get("name", handle)}
+                for vid, label, handle in con.execute("select video_id, label, channel from videos "
+                                                      "where kind='classic' order by published_utc desc")]
 
     return {"built": now_utc,
             "provider": {"name": prov["name"], "url": prov["url"],

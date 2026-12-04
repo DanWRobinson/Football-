@@ -87,7 +87,7 @@ def test_provider_and_warning(cat):
 
 def test_classics_newest_first_with_unique_safe_ids(cat):
     assert [c["label"] for c in cat["classics"]] == ["Liverpool v Everton · 2001", "Liverpool v Newcastle · 1995/96"]
-    assert cat["classics"][0]["yt"] == "lfc00000003"
+    assert cat["classics"][0]["yt"] == "lfc00000003" and cat["classics"][0]["name"] == "Liverpool FC"
     assert safe_id("c-AbC") != safe_id("c-abc")
     assert all(c["id"].startswith("bwwatch-c-") for c in cat["classics"])
 
