@@ -6,3 +6,4 @@ data/
 .venv/
 site/
 node_modules/
+.superpowers/
