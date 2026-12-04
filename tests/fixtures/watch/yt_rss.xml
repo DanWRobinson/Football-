@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <title>Sky Sports Football</title>
+ <entry>
+  <id>yt:video:rss00000000</id>
+  <yt:videoId>rss00000000</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 0 v Team 1 | Premier League Highlights</title>
+  <published>2026-11-01T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000001</id>
+  <yt:videoId>rss00000001</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 1 v Team 2 | Premier League Highlights</title>
+  <published>2026-11-02T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000002</id>
+  <yt:videoId>rss00000002</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 2 v Team 3 | Premier League Highlights</title>
+  <published>2026-11-03T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000003</id>
+  <yt:videoId>rss00000003</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 3 v Team 4 | Premier League Highlights</title>
+  <published>2026-11-04T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000004</id>
+  <yt:videoId>rss00000004</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 4 v Team 5 | Premier League Highlights</title>
+  <published>2026-11-05T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000005</id>
+  <yt:videoId>rss00000005</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 5 v Team 6 | Premier League Highlights</title>
+  <published>2026-11-06T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000006</id>
+  <yt:videoId>rss00000006</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 6 v Team 7 | Premier League Highlights</title>
+  <published>2026-11-07T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000007</id>
+  <yt:videoId>rss00000007</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 7 v Team 8 | Premier League Highlights</title>
+  <published>2026-11-08T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000008</id>
+  <yt:videoId>rss00000008</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 8 v Team 9 | Premier League Highlights</title>
+  <published>2026-11-09T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000009</id>
+  <yt:videoId>rss00000009</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 9 v Team 10 | Premier League Highlights</title>
+  <published>2026-11-10T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000010</id>
+  <yt:videoId>rss00000010</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 10 v Team 11 | Premier League Highlights</title>
+  <published>2026-11-11T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000011</id>
+  <yt:videoId>rss00000011</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 11 v Team 12 | Premier League Highlights</title>
+  <published>2026-11-12T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000012</id>
+  <yt:videoId>rss00000012</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 12 v Team 13 | Premier League Highlights</title>
+  <published>2026-11-13T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000013</id>
+  <yt:videoId>rss00000013</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 13 v Team 14 | Premier League Highlights</title>
+  <published>2026-11-14T18:00:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:rss00000014</id>
+  <yt:videoId>rss00000014</yt:videoId>
+  <yt:channelId>UCsky</yt:channelId>
+  <title>Team 14 v Team 15 | Premier League Highlights</title>
+  <published>2026-11-15T18:00:00+00:00</published>
+ </entry>
+</feed>
