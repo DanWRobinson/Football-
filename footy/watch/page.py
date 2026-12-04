@@ -24,7 +24,12 @@ CSS = ui.CSS + """
 #pl .close{border:1px solid var(--line);background:var(--raise);color:var(--ink);border-radius:10px;min-height:40px;padding:0 14px;font:inherit;font-weight:700;cursor:pointer}
 #pl .box{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden}
 #pl .box>div:first-child,#pl .box iframe{position:absolute;inset:0;width:100%;height:100%}
-#pl .cover{position:absolute;left:0;right:0;top:0;height:56px;background:var(--bg);pointer-events:auto;z-index:2}
+#pl .cover{position:absolute;left:0;right:0;top:0;height:clamp(56px,8vw,88px);background:var(--bg);pointer-events:auto;z-index:2}
+#pl .shield{position:absolute;inset:0;z-index:3;background:var(--bg);display:flex;align-items:center;justify-content:center}
+#pl .shield.off{display:none}#pl .snd{display:none;margin:10px 0 0}#pl .snd.on{display:inline-block}#pl .shield button{font-size:17px;padding:12px 26px}
+#pl .box.max{position:fixed;inset:0;z-index:60;aspect-ratio:auto;border-radius:0;width:100%;height:100%}
+#pl .fsb{border:1px solid var(--line);background:var(--raise);color:var(--ink);border-radius:10px;min-height:40px;padding:0 12px;font:inherit;font-weight:600;cursor:pointer}
+#pl .box.max .exitfs,#pl .box:fullscreen .exitfs{display:block}.exitfs{display:none;position:absolute;right:10px;bottom:10px;z-index:4}
 #pl .srcs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
 #msg{margin-top:10px}#msg .card{text-align:center}
 .tv summary{font-size:13px;color:var(--muted)}.tv code{font-size:12px;overflow-wrap:anywhere}
@@ -50,29 +55,49 @@ function render(){
  $('#cl').innerHTML=W.classics.map(c=>row(ALL[c.id])).join('')||'<p class="note">No classics found yet.</p>'}
 function show(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));
  document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
-let player=null,cur=null,pending=null,timer=null,apiAsked=false;
-function stop(){clearTimeout(timer);pending=null;if(player){try{player.destroy()}catch(e){}player=null}$('#ytbox').innerHTML='<div id="yt"></div>'}
+let player=null,cur=null,pending=null,timer=null,poll=null,apiAsked=false,srcIdx=0,playing=false,retry=null;
+// iOS may refuse to start with sound from our button: retry muted (always allowed) and offer "Sound on"
+function tapPlay(){if(!player||!player.playVideo)return;player.playVideo();clearTimeout(retry);
+ retry=setTimeout(()=>{if(!playing&&player){try{player.mute();player.playVideo();$('#pl .snd').classList.add('on')}catch(e){}}},1500)}
+const END_EARLY=20;   // seconds: stop before YouTube's end-screen cards (other games' titles) appear
+function shield(on){$('#pl .shield').classList.toggle('off',!on)}
+function stop(){clearTimeout(timer);clearTimeout(retry);clearInterval(poll);pending=null;playing=false;$('#pl .snd').classList.remove('on');if(player){try{player.destroy()}catch(e){}player=null}
+ $('#ytbox').innerHTML='<div id="yt"></div>';shield(true)}
 function msg(h){$('#msg').innerHTML=h}
 function make(){const s=pending;pending=null;clearTimeout(timer);if(!s)return;
  player=new YT.Player('yt',{host:'https://www.youtube-nocookie.com',videoId:s.yt,
-  playerVars:{autoplay:1,rel:0,modestbranding:1,playsinline:1,iv_load_policy:3},
-  events:{onStateChange:e=>{if(e.data===YT.PlayerState.ENDED)ended()}}})}
+  playerVars:{autoplay:1,rel:0,modestbranding:1,playsinline:1,iv_load_policy:3,fs:0,disablekb:1},
+  events:{onStateChange:e=>{const S=YT.PlayerState;
+    if(e.data===S.ENDED)return ended();
+    playing=e.data===S.PLAYING;
+    if(e.data===S.PLAYING){shield(false);clearInterval(poll);poll=setInterval(()=>{try{const d=player.getDuration(),t=player.getCurrentTime();
+      if(d>30&&t>=d-END_EARLY)ended()}catch(err){}},1000)}
+    else if(e.data!==3)shield(true)},   // paused/cued/unstarted: YouTube shows thumbnails and suggestions
+   onError:()=>{if(srcIdx+1<cur.sources.length)return play(srcIdx+1);exitFull();stop();
+    msg("<div class='card'>This video won't play here. It may be blocked in your country or not allowed outside YouTube.</div>")}}})}
 window.onYouTubeIframeAPIReady=()=>{if(pending)make()};
-function play(i){stop();msg('');const s=cur.sources[i];
+function play(i){stop();msg('');srcIdx=i;const s=cur.sources[i];
  document.querySelectorAll('#pl .srcs button').forEach((b,j)=>b.classList.toggle('ghost',j!==i));
  $('#pl .nt').textContent=s.note||'';pending=s;
  if(window.YT&&YT.Player){make();return}
  if(!apiAsked){apiAsked=true;const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc)}
  timer=setTimeout(()=>{if(pending){pending=null;msg("<div class='card'>Couldn't load the player. Check your connection and try again.</div>")}},window.W_YT_TIMEOUT||8000)}
-function ended(){stop();watched.add(cur.id);saveW();$('#ytbox').innerHTML='<div class="card" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0">Watched ✓</div>'}
+function ended(){exitFull();stop();watched.add(cur.id);saveW();$('#ytbox').innerHTML='<div class="card" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0">Watched ✓</div>'}
 function openM(id){const m=ALL[id];if(!m||!m.sources.length)return;cur=m;$('#pl .hd b').textContent=m.label;
  $('#pl .srcs').innerHTML=m.sources.length>1?m.sources.map((s,i)=>`<button class="b" data-i="${i}">${i?'Source '+(i+1):'Source 1'} · ${esc(s.name)}</button>`).join(''):'';
  $('#pl').classList.add('on');play(0)}
-function closeP(){stop();msg('');$('#pl').classList.remove('on');render()}
+function closeP(){exitFull();stop();msg('');$('#pl').classList.remove('on');render()}
+function full(){const bx=$('#pl .box');if(document.fullscreenElement||bx.classList.contains('max'))return exitFull();
+ const r=bx.requestFullscreen||bx.webkitRequestFullscreen;let p=null;try{p=r&&r.call(bx)}catch(e){}
+ if(!r)bx.classList.add('max');else if(p&&p.catch)p.catch(()=>bx.classList.add('max'))}
+function exitFull(){const bx=$('#pl .box');bx.classList.remove('max');if(document.fullscreenElement)try{document.exitFullscreen()}catch(e){}}
 document.addEventListener('click',e=>{const t=e.target.closest('button,.fx');if(!t)return;
  if(t.matches('.tabbar button'))return show(t.dataset.t);
  if(t.matches('.rp')){if(confirm(W.provider.warn))location.href=W.provider.url;return}
  if(t.matches('#pl .close'))return closeP();
+ if(t.matches('#pl .fsb,#pl .exitfs'))return full();
+ if(t.matches('#pl .shield button')){tapPlay();return}
+ if(t.matches('#pl .snd')){try{player.unMute()}catch(err){}t.classList.remove('on');return}
  if(t.matches('#pl .srcs button'))return play(+t.dataset.i);
  if(t.matches('.fx'))openM(t.dataset.id)});
 const base=location.host?`${location.host}${location.pathname.replace(/watch\/[^/]*$/,'')}stremio/manifest.json`:'';
@@ -100,13 +125,15 @@ def build_page(cat: dict, out_dir: Path) -> Path:
 into Stremio's add-on search.</p></details>
 {''.join(f'<section id="{sid}"></section>' for sid, _ in tabs)}</main>
 <nav class="tabbar">{''.join(f'<button data-t="{sid}">{name}</button>' for sid, name in tabs)}</nav>
-<div id="pl"><div class="hd"><b></b><button class="close">Close</button></div>
+<div id="pl"><div class="hd"><b></b><button class="fsb">Full screen</button><button class="close">Close</button></div>
 <div class="box" id="ytbox"><div id="yt"></div></div><div class="cover-wrap"></div>
-<div class="srcs"></div><div class="sub nt"></div><div id="msg"></div></div>
+<button class="b ghost snd">🔊 Sound on</button><div class="srcs"></div><div class="sub nt"></div><div id="msg"></div></div>
 <script>const W={data};const REPLAY={json.dumps(replay)};{JS}</script></body></html>"""
     # the cover sits inside the player box so it always tracks its top edge
     page = page.replace('<div class="box" id="ytbox"><div id="yt"></div></div><div class="cover-wrap"></div>',
-                        '<div class="box"><div id="ytbox"><div id="yt"></div></div><div class="cover"></div></div>')
+                        '<div class="box"><div id="ytbox"><div id="yt"></div></div><div class="cover"></div>'
+                        '<div class="shield"><button class="b">▶ Play</button></div>'
+                        '<button class="fsb exitfs">Exit full screen</button></div>')
     p = d / "index.html"
     p.write_text(page, encoding="utf-8")
     write_icon(d)

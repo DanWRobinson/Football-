@@ -83,8 +83,13 @@ jobs:
           mkdir -p site/download && cp data/footy.db site/download/footy.db || true
           python -m footy tickets ics --out site/lfc-tickets.ics || true
 
+      # Watch is optional here: if it fails, publish the report without it (never block BetWise)
       - name: Build Watch page + Stremio add-on
-        run: python -m footy watch build --out site || echo "::warning::watch build failed"
+        run: |
+          python -m footy watch build --out site || {
+            echo "::warning::Watch build failed - publishing without it"
+            rm -rf site/watch site/stremio
+          }
 
       # open the real page in a browser before publishing: no script errors, nothing cut off
       - uses: actions/setup-node@v4
@@ -96,7 +101,10 @@ jobs:
           npx playwright install --with-deps chromium
           FOOTY_PAGE=site/index.html python -m pytest -q tests/test_page_browser.py
           if [ -f site/watch/index.html ]; then
-            FOOTY_WATCH_PAGE=site/watch/index.html python -m pytest -q tests/test_watch_browser.py
+            FOOTY_WATCH_PAGE=site/watch/index.html python -m pytest -q tests/test_watch_browser.py || {
+              echo "::warning::Watch page failed its browser check - publishing the report without it"
+              rm -rf site/watch site/stremio
+            }
           fi
 
       # save the data store AFTER the report: building it logs the track-record snapshots

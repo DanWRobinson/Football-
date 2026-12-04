@@ -35,7 +35,33 @@ async function open(b,url,init){const p=await b.newPage({viewport:{width:375,hei
  out.ended=await p.evaluate(()=>({made:window.__made,destroyed:window.__destroyed,iframes:document.querySelectorAll('#pl iframe').length,
    text:document.querySelector('#pl').innerText,saved:localStorage.getItem('bwwatch:watched')}));
  await p.click('#pl .close');out.tick=await p.evaluate(()=>document.querySelector('#hl .fx[data-has="1"]').innerText.includes('✓'));
- out.errs2=errs;console.log(JSON.stringify(out));await b.close()})();
+ out.errs2=errs;await p.close();
+ const stub2=`window.YT={PlayerState:{ENDED:0,PLAYING:1,PAUSED:2},Player:class{constructor(el,o){this.o=o;window.__p=this;window.__made=(window.__made||0)+1}
+  destroy(){window.__destroyed=(window.__destroyed||0)+1}playVideo(){window.__played=(window.__played||0)+1}mute(){window.__muted=1}unMute(){window.__muted=0}stopVideo(){}getDuration(){return window.__dur||0}getCurrentTime(){return window.__t||0}}};`;
+ ({p,errs}=await open(b,url,stub2));const P=out.player={};
+ await p.click('#hl .fx[data-id="bwwatch-premier-league-1"]');await p.waitForTimeout(100);
+ const shield=()=>p.evaluate(()=>getComputedStyle(document.querySelector('#pl .shield')).display!=='none');
+ P.fs=await p.evaluate(()=>window.__p.o.playerVars.fs);P.shieldStart=await shield();
+ await p.evaluate(()=>__p.o.events.onStateChange({data:1}));P.shieldPlaying=await shield();
+ await p.evaluate(()=>__p.o.events.onStateChange({data:2}));P.shieldPaused=await shield();
+ await p.click('#pl .shield button');P.played=await p.evaluate(()=>window.__played);
+ await p.waitForTimeout(1800);P.mutedRetry=await p.evaluate(()=>[window.__muted,window.__played,getComputedStyle(document.querySelector('#pl .snd')).display!=='none']);
+ await p.evaluate(()=>__p.o.events.onStateChange({data:1}));await p.click('#pl .snd');P.unmuted=await p.evaluate(()=>window.__muted);
+ await p.evaluate(()=>__p.o.events.onStateChange({data:2}));
+ await p.click('#pl .fsb');await p.waitForTimeout(150);P.full=await p.evaluate(()=>{const bx=document.querySelector('#pl .box');return (document.fullscreenElement===bx||bx.classList.contains('max'))&&bx.contains(document.querySelector('#pl .cover'))});
+ await p.click('#pl .exitfs');await p.waitForTimeout(150);P.exited=await p.evaluate(()=>!document.fullscreenElement&&!document.querySelector('#pl .box').classList.contains('max'));
+ await p.evaluate(()=>{__p.o.events.onError({data:150})});await p.waitForTimeout(50);
+ P.made=await p.evaluate(()=>window.__made);P.src2=await p.evaluate(()=>!document.querySelectorAll('#pl .srcs button')[1].classList.contains('ghost'));
+ await p.evaluate(()=>{__p.o.events.onError({data:150})});await p.waitForTimeout(50);
+ P.errMsg=await p.evaluate(()=>document.querySelector('#msg').innerText);
+ await p.click('#pl .srcs button[data-i="0"]');await p.waitForTimeout(50);
+ await p.evaluate(()=>{__p.o.events.onStateChange({data:1});window.__dur=100;window.__t=85});await p.waitForTimeout(1500);
+ P.cutEarly=await p.evaluate(()=>document.querySelector('#pl').innerText.includes('Watched'));
+ P.errs=errs;await p.close();
+ const wide=await b.newPage({viewport:{width:1024,height:768}});await wide.route(/youtube|fotmob|ytimg/,r=>r.abort());
+ await wide.goto(url);await wide.click('#hl .fx[data-has="1"]');
+ P.coverWide=await wide.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('#pl .cover')).height));
+ console.log(JSON.stringify(out));await b.close()})();
 """
 
 
@@ -69,5 +95,17 @@ def test_watch_page_in_a_browser(tmp_path):
     assert r["cover"] == "56px"
     assert r["ended"]["made"] == 1 and r["ended"]["destroyed"] == 1 and "Watched" in r["ended"]["text"]
     assert r["tick"] is True
+    P = r["player"]
+    assert P["errs"] == []
+    assert P["fs"] == 0                              # YouTube's own fullscreen would drop our cover
+    assert P["shieldStart"] and not P["shieldPlaying"] and P["shieldPaused"]   # thumbnail / pause screen hidden
+    assert P["played"] == 1                          # our Play button starts it when autoplay is blocked
+    assert P["mutedRetry"] == [1, 2, True]           # iOS refused: retry muted, offer "Sound on"
+    assert P["unmuted"] == 0
+    assert (P["full"], P["exited"]) == (True, True)  # our fullscreen keeps the cover
+    assert P["made"] == 2 and P["src2"] is True      # error -> next source
+    assert P["errMsg"].startswith("This video won't play here")
+    assert P["cutEarly"] is True                     # stops before the end screen
+    assert P["coverWide"] >= 80
     if sample:
         assert r["rows"] == 3 and r["notUp"] is True
