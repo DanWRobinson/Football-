@@ -15,7 +15,7 @@ from .sanitise import assert_clean_tree
 
 CREST = "https://images.fotmob.com/image_resources/logo/teamlogo/{}.png"
 SERIES = [("bwwatch-pl", "PL highlights", "pl.png", "Every Premier League game, spoiler-free."),
-          ("bwwatch-team", "Liverpool", "team.png", "Liverpool highlights and Sky Go replays, spoiler-free."),
+          ("bwwatch-team", "Liverpool", "team.png", "Liverpool highlights in every competition, spoiler-free."),
           ("bwwatch-classics", "Liverpool classics", "classics.png", "Official full-match uploads of past Liverpool games.")]
 
 
@@ -26,16 +26,13 @@ def _write(path: Path, obj) -> Path:
     return path
 
 
-def _match_streams(m: dict, prov: dict) -> list[dict]:
+def _match_streams(m: dict) -> list[dict]:
     out = []
     for s in m["sources"]:
         title = "Highlights" if "note" not in s else f"Highlights — {s['note']}"
         if s.get("note") == "Full match":
             title = "Full match"
         out.append({"ytId": s["yt"], "name": s["name"], "title": title})
-    if m.get("replay"):
-        out.append({"externalUrl": prov["url"], "name": prov["name"],
-                    "title": f"Full replay on {prov['name']} — may show the score"})
     return out
 
 
@@ -51,7 +48,6 @@ def write_addon(cat: dict, out_dir: Path, base_url: str) -> list[Path]:
     root = Path(out_dir) / "stremio"
     base = base_url.rstrip("/")
     has_posters = write_posters(out_dir)
-    prov = cat["provider"]
     written: list[Path] = []
 
     streams: dict[str, list] = {}
@@ -59,13 +55,13 @@ def write_addon(cat: dict, out_dir: Path, base_url: str) -> list[Path]:
     for g in cat["highlights"]:
         ep = 0
         for m in g["matches"]:
-            st = _match_streams(m, prov)
+            st = _match_streams(m)
             if st:
                 ep += 1
                 pl_videos.append(_video(m, g["gw"], ep))
                 streams[m["id"]] = st
     for i, m in enumerate(cat["team"]["matches"], 1):
-        st = _match_streams(m, prov)
+        st = _match_streams(m)
         if st:
             team_videos.append(_video(m, 1, len(team_videos) + 1))
             streams[m["id"]] = st
@@ -74,7 +70,7 @@ def write_addon(cat: dict, out_dir: Path, base_url: str) -> list[Path]:
         streams[c["id"]] = [{"ytId": c["yt"], "name": c.get("name", "Official"), "title": "Full match"}]
 
     manifest = {"id": "community.betwise.watch", "version": "1.0.0", "name": "Spoiler-free football",
-                "description": "Premier League highlights and Liverpool replays, spoiler-free.",
+                "description": "Premier League highlights, Liverpool games and classic full matches.",
                 "types": ["series"], "idPrefixes": ["bwwatch"], "resources": ["catalog", "meta", "stream"],
                 "catalogs": [{"type": "series", "id": sid, "name": name} for sid, name, _, _ in SERIES],
                 "behaviorHints": {"configurable": False}}

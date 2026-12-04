@@ -74,15 +74,10 @@ def test_team_newest_first_all_comps(cat):
     assert cat["team"]["name"] == "Liverpool"
 
 
-def test_replay_only_pl_and_league_cup(cat):
-    assert {x["id"]: x["replay"] for x in cat["team"]["matches"]} == {
-        "bwwatch-league-cup-8": True, "bwwatch-premier-league-1": True, "bwwatch-champions-league-7": False}
-    assert m(cat, "premier-league-2")["replay"] is False
-
-
-def test_provider_and_warning(cat):
-    assert cat["provider"] == {"name": "Sky Go", "url": "https://www.skysports.com/watch/sky-go",
-                               "warn": "This opens Sky Go, which may show the score."}
+def test_no_replay_links(cat):
+    assert "provider" not in cat
+    assert not any("replay" in x for x in cat["team"]["matches"])
+    assert "Sky Go" not in json.dumps(cat)
 
 
 def test_classics_newest_first_with_unique_safe_ids(cat):

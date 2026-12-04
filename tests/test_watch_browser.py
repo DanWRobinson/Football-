@@ -1,6 +1,5 @@
 """Open the Watch page in a real browser with YouTube and FotMob blocked: every tab renders with
-no script errors, no sideways scroll, no score on screen; the player fails gracefully; the replay
-link asks first; a finished video is torn down before YouTube's end screen."""
+no script errors, no sideways scroll, no score on screen; the player fails gracefully; a finished video is torn down before YouTube's end screen."""
 import json
 import os
 import shutil
@@ -27,8 +26,7 @@ async function open(b,url,init){const p=await b.newPage({viewport:{width:375,hei
  out.ytFail=await p.evaluate(()=>document.querySelector('#msg').innerText);out.href1=await p.evaluate(()=>location.href);
  out.cover=await p.evaluate(()=>{const c=document.querySelector('#pl .cover');return c&&getComputedStyle(c).height});
  await p.click('#pl .close');
- await p.click('.tabbar button[data-t="lfc"]');let dlg=null;p.once('dialog',d=>{dlg=d.message();d.dismiss()});
- await p.click('#lfc .rp');await p.waitForTimeout(200);out.dialog=dlg;out.href2=await p.evaluate(()=>location.href);out.url=url;
+ out.url=url;
  out.errs=errs;await p.close();
  const stub=`window.YT={PlayerState:{ENDED:0},Player:class{constructor(el,o){window.__made=(window.__made||0)+1;setTimeout(()=>o.events.onStateChange({data:0}),50)}destroy(){window.__destroyed=1}}};`;
  ({p,errs}=await open(b,url,stub));await p.click('#hl .fx[data-has="1"]');await p.waitForTimeout(400);
@@ -93,8 +91,7 @@ def test_watch_page_in_a_browser(tmp_path):
     assert r["tabs"] == ["hl", "lfc", "cl"]
     assert r["wide"] == [] and r["dirty"] == []
     assert r["ytFail"].startswith("Couldn't load the player")
-    assert r["href1"] == r["url"] and r["href2"] == r["url"]
-    assert r["dialog"] == "This opens Sky Go, which may show the score."
+    assert r["href1"] == r["url"]
     assert r["cover"] == "56px"
     assert r["ended"]["made"] == 1 and r["ended"]["destroyed"] == 1 and "Watched" in r["ended"]["text"]
     assert r["tick"] is True

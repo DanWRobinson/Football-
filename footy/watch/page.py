@@ -15,9 +15,6 @@ CSS = ui.CSS + """
 .fx .txt{flex:1;min-width:0}.fx .txt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fx .st{font-size:12px;color:var(--muted);flex:none}.fx .st.ok{color:var(--accent);font-weight:700}
 .fx.none{cursor:default;opacity:.75}
-.rp{margin-top:6px;font-size:13px;padding:6px 10px;min-height:34px}
-.lrow{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:0 0 8px;box-shadow:var(--shadow)}
-.lrow .fx{border:0;margin:0;box-shadow:none;background:none}.lrow .rp{margin:0 12px}
 #pl{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 12px 12px}
 #pl.on{display:flex}#pl .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 #pl .hd b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -51,7 +48,7 @@ function row(m){const has=m.sources.length>0,teams=m.label.split(' v ');
  return`<div class="fx${has?'':' none'}" data-id="${esc(m.id)}" data-has="${has?1:0}">${cr}<span class="txt"><b>${esc(m.label)}</b><span class="sub">${esc(m.sub)}</span></span>${st}</div>`}
 function render(){
  $('#hl').innerHTML=W.highlights.length?W.highlights.map(g=>`<div class="dayh">${esc(g.label)}</div>`+g.matches.map(row).join('')).join(''):'<p class="note">Nothing yet this season.</p>';
- $('#lfc').innerHTML=W.team.matches.map(m=>`<div class="lrow">${row(m)}${m.replay?`<button class="b ghost rp" data-id="${esc(m.id)}">${esc(REPLAY)}</button>`:''}</div>`).join('')||'<p class="note">No matches yet.</p>';
+ $('#lfc').innerHTML=W.team.matches.map(row).join('')||'<p class="note">No matches yet.</p>';
  $('#cl').innerHTML=W.classics.map(c=>row(ALL[c.id])).join('')||'<p class="note">No classics found yet.</p>'}
 function show(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));
  document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
@@ -93,7 +90,6 @@ function full(){const bx=$('#pl .box');if(document.fullscreenElement||bx.classLi
 function exitFull(){const bx=$('#pl .box');bx.classList.remove('max');if(document.fullscreenElement)try{document.exitFullscreen()}catch(e){}}
 document.addEventListener('click',e=>{const t=e.target.closest('button,.fx');if(!t)return;
  if(t.matches('.tabbar button'))return show(t.dataset.t);
- if(t.matches('.rp')){if(confirm(W.provider.warn))location.href=W.provider.url;return}
  if(t.matches('#pl .close'))return closeP();
  if(t.matches('#pl .fsb,#pl .exitfs'))return full();
  if(t.matches('#pl .shield button')){tapPlay();return}
@@ -109,8 +105,6 @@ render();show('hl');
 def build_page(cat: dict, out_dir: Path) -> Path:
     d = Path(out_dir) / "watch"
     d.mkdir(parents=True, exist_ok=True)
-    prov = cat["provider"]["name"]
-    replay = f"Full replay on {prov} (if {prov.split()[0]} showed it)"
     data = json.dumps(cat, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     tabs = [("hl", "Highlights"), ("lfc", html.escape(cat["team"]["name"])), ("cl", "Classics")]
     page = f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8">
@@ -128,7 +122,7 @@ into Stremio's add-on search.</p></details>
 <div id="pl"><div class="hd"><b></b><button class="fsb">Full screen</button><button class="close">Close</button></div>
 <div class="box" id="ytbox"><div id="yt"></div></div><div class="cover-wrap"></div>
 <button class="b ghost snd">🔊 Sound on</button><div class="srcs"></div><div class="sub nt"></div><div id="msg"></div></div>
-<script>const W={data};const REPLAY={json.dumps(replay)};{JS}</script></body></html>"""
+<script>const W={data};{JS}</script></body></html>"""
     # the cover sits inside the player box so it always tracks its top edge
     page = page.replace('<div class="box" id="ytbox"><div id="yt"></div></div><div class="cover-wrap"></div>',
                         '<div class="box"><div id="ytbox"><div id="yt"></div></div><div class="cover"></div>'

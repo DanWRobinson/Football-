@@ -1,4 +1,4 @@
-"""Spoiler-free Watch: official highlights and replay links, never a score.
+"""Spoiler-free Watch: official highlights and classic full matches, never a current score.
 
 Fixtures come from FotMob with scores dropped on arrival; videos from official YouTube
 channels. Everything published goes through `sanitise.assert_clean_tree` first.

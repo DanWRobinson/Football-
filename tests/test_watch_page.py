@@ -44,4 +44,4 @@ def test_no_link_to_betwise(page):
 def test_uses_nocookie_player_and_sky_copy(page):
     html = page.read_text()
     assert "youtube-nocookie.com" in html and "Couldn't load the player" in html
-    assert "if Sky showed it" in html and "W.provider.warn" in html
+    assert "Sky Go" not in html and "provider" not in html and 'class="b ghost rp"' not in html

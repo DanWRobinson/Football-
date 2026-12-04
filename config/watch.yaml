@@ -20,9 +20,4 @@ channels:
   # Liverpool highlights in every competition + classic full matches
   - {handle: "@LiverpoolFC", channel_id: UC9LQwHZoucFT94I2h6JOcjw, name: Liverpool FC, role: team, comps: all}
 
-provider:                          # where Liverpool full replays live (your subscription)
-  name: Sky Go
-  url: https://www.skysports.com/watch/sky-go
-  competitions: [premier-league, league-cup]
-
 season_start: "08-01"              # back-fill highlights channels to 1 Aug of the current season

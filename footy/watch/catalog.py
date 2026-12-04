@@ -23,7 +23,7 @@ def _match_id(match_id: str) -> str:
 
 
 def build_catalog(con, cfg: dict, now_utc: str) -> dict:
-    comps, prov = cfg["competitions"], cfg["provider"]
+    comps = cfg["competitions"]
     order = {c["handle"]: i for i, c in enumerate(cfg["channels"])}
     chans = {c["handle"]: c for c in cfg["channels"]}
     team, team_key = cfg["team"], canonical(cfg["team"])
@@ -43,11 +43,9 @@ def build_catalog(con, cfg: dict, now_utc: str) -> dict:
             if note:
                 s["note"] = note
             srcs.append(s)
-        is_team = team_key in (canonical(f.home), canonical(f.away))
         return {"id": _match_id(f.match_id), "label": fixture_label(f),
                 "sub": fixture_sub(f, comps.get(f.comp, {}).get("name", f.comp)),
-                "ko": f.kickoff_utc, "crest": [f.home_id, f.away_id], "sources": srcs,
-                "replay": bool(is_team and f.comp in prov.get("competitions", []))}
+                "ko": f.kickoff_utc, "crest": [f.home_id, f.away_id], "sources": srcs}
 
     played = [Fixture(*r) for r in con.execute(
         "select match_id, comp, season, round, kickoff_utc, home, away, home_id, away_id from fixtures "
@@ -70,8 +68,6 @@ def build_catalog(con, cfg: dict, now_utc: str) -> dict:
                                                       "where kind='classic' order by published_utc desc")]
 
     return {"built": now_utc,
-            "provider": {"name": prov["name"], "url": prov["url"],
-                         "warn": f"This opens {prov['name']}, which may show the score."},
             "highlights": highlights,
             "team": {"name": team, "matches": [entry(f) for f in team_fx]},
             "classics": classics}
