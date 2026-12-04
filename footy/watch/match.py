@@ -1,0 +1,111 @@
+"""Classify official videos and attach them to fixtures.
+
+A video matches a fixture when both clubs are named in its title (by distinct, non-overlapping
+words), it was published after kick-off and within four days, and the channel covers that
+competition. The title is only read here; it never leaves watch.db.
+"""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+
+from ..names import ALIASES, canonical, normalise
+from . import Fixture, store
+from .sanitise import classic_label, fixture_label
+
+GENERIC = {"united", "city", "town", "athletic", "rovers", "county", "fc", "afc", "real", "sporting"}
+WINDOW_DAYS = 4
+COMP_HINTS = [("carabao", "league-cup"), ("league cup", "league-cup"), ("efl cup", "league-cup"),
+              ("fa cup", "fa-cup"), ("emirates fa cup", "fa-cup"), ("champions league", "champions-league"),
+              ("ucl", "champions-league"), ("premier league", "premier-league")]
+
+
+def kind_of(title: str) -> str:
+    t = title.lower()
+    if re.search(r"full\s+(match|game|90)", t):
+        return "full"
+    if "highlights" in t:
+        return "highlights"
+    return "other"
+
+
+@lru_cache(maxsize=None)
+def team_terms(name: str) -> frozenset[str]:
+    canon = canonical(name)
+    terms = {normalise(name), canon} | {k for k, v in ALIASES.items() if v == canon}
+    return frozenset(t for t in terms if t and not (" " not in t and t in GENERIC))
+
+
+def comp_hint(title: str) -> str | None:
+    t = normalise(title)
+    for word, comp in COMP_HINTS:
+        if re.search(rf"\b{word}\b", t):
+            return comp
+    return None
+
+
+def _spans(text: str, terms) -> list[tuple[int, int]]:
+    out = []
+    for term in terms:
+        for m in re.finditer(rf"\b{re.escape(term)}\b", text):
+            out.append((m.start(), m.end()))
+    return sorted(out, key=lambda s: s[0] - s[1])   # longest first
+
+
+def _names_both(text: str, f: Fixture) -> bool:
+    hs, as_ = _spans(text, team_terms(f.home)), _spans(text, team_terms(f.away))
+    return any(h[1] <= a[0] or a[1] <= h[0] for h in hs for a in as_)
+
+
+def _iso_plus_days(iso: str, days: int) -> str:
+    import datetime as dt
+    d = dt.datetime.fromisoformat(iso.replace("Z", "+00:00")) + dt.timedelta(days=days)
+    return d.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def find_fixture(title: str, published_utc: str, fixtures: list[Fixture], comp_hint: str | None) -> Fixture | None:
+    text = normalise(title)
+    cands = [f for f in fixtures
+             if f.kickoff_utc <= published_utc <= _iso_plus_days(f.kickoff_utc, WINDOW_DAYS) and _names_both(text, f)]
+    if comp_hint and any(f.comp == comp_hint for f in cands):
+        cands = [f for f in cands if f.comp == comp_hint]
+    return max(cands, key=lambda f: f.kickoff_utc) if cands else None
+
+
+def _mentions(title: str, team: str) -> bool:
+    return bool(_spans(normalise(title), team_terms(team)))
+
+
+def match_all(con, cfg: dict) -> dict[str, int]:
+    fixtures = [Fixture(*r) for r in con.execute(
+        "select match_id, comp, season, round, kickoff_utc, home, away, home_id, away_id from fixtures")]
+    team = cfg["team"]
+    team_key = canonical(team)
+    channels = {c["handle"]: c for c in cfg["channels"]}
+    counts: dict[str, int] = {}
+    rows = con.execute("select video_id, channel, title, published_utc from videos "
+                       "where kind is null or (kind in ('highlights','full') and match_id is null)").fetchall()
+    for vid, handle, title, pub in rows:
+        ch = channels.get(handle)
+        kind = kind_of(title)
+        match = label = None
+        if ch and kind in ("highlights", "full"):
+            pool = fixtures
+            if ch.get("comps") != "all":
+                pool = [f for f in pool if f.comp in ch.get("comps", [])]
+            if ch.get("role") == "team":
+                pool = [f for f in pool if team_key in (canonical(f.home), canonical(f.away))]
+            hit = find_fixture(title, pub, pool, comp_hint(title))
+            if hit:
+                match, label = hit.match_id, fixture_label(hit)
+            elif kind == "full" and _mentions(title, team):
+                label = classic_label(title, team)
+                kind = "classic" if label else "other"
+        elif not ch:
+            kind = "other"
+        store.set_match(con, vid, kind, match, label)
+        if match or kind == "classic":
+            counts[kind] = counts.get(kind, 0) + 1
+    con.commit()
+    return counts
