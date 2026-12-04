@@ -54,7 +54,8 @@ async function open(b,url,init){const p=await b.newPage({viewport:{width:375,hei
  await p.click('#pl .exitfs');await p.waitForTimeout(150);P.exited=await p.evaluate(()=>!document.fullscreenElement&&!document.querySelector('#pl .box').classList.contains('max'));
  if(P.multi){await p.evaluate(()=>{__p.o.events.onError({data:150})});await p.waitForTimeout(50);
  P.made=await p.evaluate(()=>window.__made);P.src2=await p.evaluate(()=>!document.querySelectorAll('#pl .srcs button')[1].classList.contains('ghost'))}
- await p.evaluate(()=>{__p.o.events.onError({data:150})});await p.waitForTimeout(50);
+ P.nsrc=await p.evaluate(()=>cur.sources.length);
+ for(let k=P.multi?1:0;k<P.nsrc;k++){await p.evaluate(()=>{__p.o.events.onError({data:150})});await p.waitForTimeout(50)}
  P.errMsg=await p.evaluate(()=>document.querySelector('#msg').innerText);
  await p.evaluate(()=>play(0));await p.waitForTimeout(50);
  await p.evaluate(()=>{__p.o.events.onStateChange({data:1});window.__dur=100;window.__t=85});await p.waitForTimeout(1500);
