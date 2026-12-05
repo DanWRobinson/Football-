@@ -40,7 +40,7 @@ def test_build_writes_everything_clean(tmp_path, monkeypatch):
         data = json.loads(p.read_text())
         if p.name == "watch.json":
             data.pop("classics")        # old games keep their real titles on purpose
-        if p.name == "bwwatch-classics.json" or p.name.startswith("bwwatch-c-"):
+        if p.name.startswith(("bwwatch-classics", "bwwatch-c-")):
             continue
         assert_clean_tree(data)
     html = (tmp_path / "site" / "watch" / "index.html").read_text()
