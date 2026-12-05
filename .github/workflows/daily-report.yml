@@ -5,6 +5,11 @@ on:
     - cron: "17 5 * * *"     # every day 05:17 UTC - full update (all sources)
     - cron: "41 11 * * *"    # 11:41 UTC - quick refresh: new bookmaker prices, results
     - cron: "47 16 * * *"    # 16:47 UTC - quick refresh before evening/weekend games
+    # back-up slots: GitHub delays scheduled runs and sometimes drops them altogether.
+    # Any run turns itself into a full update if the last full one is over 18 hours old.
+    - cron: "53 8 * * *"
+    - cron: "29 14 * * *"
+    - cron: "11 20 * * *"
   workflow_dispatch:         # "Run workflow" button in the Actions tab
 
 permissions:
@@ -53,11 +58,15 @@ jobs:
 
       - name: Update data
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" != "17 5 * * *" ]; then
+          last=$(cat data/last_full_update 2>/dev/null || echo 0)
+          age=$(( $(date +%s) - last ))
+          echo "Last full update $(( age / 3600 )) hours ago"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" != "17 5 * * *" ] && [ "$age" -lt 64800 ]; then
             echo "Quick refresh (football-data prices/results + FPL injury flags)"
             python -m footy update --sources football_data --no-players
           else
-            python -m footy update
+            echo "Full update"
+            python -m footy update && date +%s > data/last_full_update
           fi
         continue-on-error: true
 
