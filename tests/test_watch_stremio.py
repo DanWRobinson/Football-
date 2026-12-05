@@ -57,21 +57,37 @@ def test_manifest(out):
     assert [c["name"] for c in man["catalogs"]] == ["PL highlights", "Liverpool", "Liverpool classics"]
 
 
-def test_catalog_has_one_series_each(out):
+def test_catalog_tiles_named_by_gameweek_and_decade(out):
+    names = lambda cid: [(m["id"], m["name"]) for m in load(out, "catalog", "series", f"{cid}.json")["metas"]]
+    assert names("bwwatch-pl") == [("bwwatch-pl-gw14", "Gameweek 14")]          # GW13 has nothing to play
+    assert names("bwwatch-team") == [("bwwatch-team", "Liverpool")]
+    assert names("bwwatch-classics") == [("bwwatch-classics-1970s", "1970s"), ("bwwatch-classics-2000s", "2000s")]
     for cid in ("bwwatch-pl", "bwwatch-team", "bwwatch-classics"):
-        metas = load(out, "catalog", "series", f"{cid}.json")["metas"]
-        assert len(metas) == 1 and metas[0]["id"] == cid and metas[0]["type"] == "series"
-        assert metas[0]["poster"].startswith(BASE + "/stremio/posters/")
+        for meta in load(out, "catalog", "series", f"{cid}.json")["metas"]:
+            assert meta["type"] == "series" and meta["poster"].startswith(BASE + "/stremio/posters/")
+
+
+def tiles(out):
+    for cid in ("bwwatch-pl", "bwwatch-team", "bwwatch-classics"):
+        for meta in load(out, "catalog", "series", f"{cid}.json")["metas"]:
+            yield meta["id"], load(out, "meta", "series", f"{meta['id']}.json")["meta"]
+
+
+def test_no_season_numbers_anywhere(out):
+    # Stremio would label them "Season 14" / "Season 1970": the tile names carry the grouping instead
+    for _, meta in tiles(out):
+        assert all("season" not in v and "episode" not in v for v in meta["videos"])
 
 
 def test_every_meta_video_has_stream_file(out):
-    for cid in ("bwwatch-pl", "bwwatch-team", "bwwatch-classics"):
-        for v in load(out, "meta", "series", f"{cid}.json")["meta"]["videos"]:
+    for _, meta in tiles(out):
+        for v in meta["videos"]:
             assert streams(out, v["id"])
 
 
 def test_matches_without_any_stream_are_left_out(out):
-    ids = [v["id"] for v in load(out, "meta", "series", "bwwatch-pl.json")["meta"]["videos"]]
+    ids = [v["id"] for _, meta in tiles(out) for v in meta["videos"]]
+    assert not (out / "meta" / "series" / "bwwatch-pl-gw13.json").exists()
     assert "bwwatch-premier-league-4" not in ids
     team_ids = [v["id"] for v in load(out, "meta", "series", "bwwatch-team.json")["meta"]["videos"]]
     assert "bwwatch-league-cup-8" not in team_ids
@@ -81,11 +97,11 @@ def test_ids_are_url_safe(out):
     assert all(re.fullmatch(r"[a-z0-9_-]+", p.stem) for p in (out / "stream" / "series").iterdir())
 
 
-def test_gameweek_is_season_and_episode_by_kickoff(out):
-    vids = {v["id"]: v for v in load(out, "meta", "series", "bwwatch-pl.json")["meta"]["videos"]}
-    assert (vids["bwwatch-premier-league-2"]["season"], vids["bwwatch-premier-league-2"]["episode"]) == (14, 1)
-    assert (vids["bwwatch-premier-league-1"]["season"], vids["bwwatch-premier-league-1"]["episode"]) == (14, 2)
-    v = vids["bwwatch-premier-league-1"]
+def test_gameweek_tile_lists_games_by_kickoff(out):
+    meta = load(out, "meta", "series", "bwwatch-pl-gw14.json")["meta"]
+    assert meta["name"] == "Gameweek 14"
+    assert [v["id"] for v in meta["videos"]] == ["bwwatch-premier-league-2", "bwwatch-premier-league-1"]
+    v = meta["videos"][1]
     assert v["title"] == "Arsenal v Liverpool" and v["released"] == "2026-11-29T16:30:00Z"
     assert v["thumbnail"].endswith("/teamlogo/9825.png")
 
@@ -105,16 +121,16 @@ def test_classic_stream(out):
     assert streams(out, "bwwatch-c-lfc00000003-abcdef") == [{"ytId": "lfc00000003", "name": "Liverpool FC", "title": "Full match"}]
 
 
-def test_classics_seasons_are_decades(out):
-    vids = load(out, "meta", "series", "bwwatch-classics.json")["meta"]["videos"]
-    assert [(v["title"], v["season"], v["episode"]) for v in vids] == [
-        ("Liverpool 3-1 Gladbach 1977", 1970, 1), ("Liverpool 2-1 Gladbach 1978", 1970, 2), ("Liverpool 1-0 Everton 2001", 2000, 1)]
-    assert vids[0]["overview"] == "1977 · Retro Reds"
+def test_classics_decade_tiles_in_year_order(out):
+    meta = load(out, "meta", "series", "bwwatch-classics-1970s.json")["meta"]
+    assert meta["name"] == "1970s"
+    assert [v["title"] for v in meta["videos"]] == ["Liverpool 3-1 Gladbach 1977", "Liverpool 2-1 Gladbach 1978"]
+    assert meta["videos"][0]["overview"] == "1977 · Retro Reds"
 
 
 def test_every_file_but_classics_is_clean(out):
     for p in out.rglob("*.json"):
-        if p.stem not in ("bwwatch-classics",) and not p.stem.startswith("bwwatch-c-"):
+        if not p.stem.startswith(("bwwatch-classics", "bwwatch-c-")):
             assert_clean_tree(json.loads(p.read_text()))
 
 
