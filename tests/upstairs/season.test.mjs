@@ -63,3 +63,11 @@ test('careful play keeps the job more often than reckless play', () => {
   const a = sacks(careful), b = sacks(reckless);
   assert.ok(a <= 7, `careful bot sacked ${a} times in 20 seasons`); assert.ok(b > a, `reckless ${b}, careful ${a}`);
 });
+
+test('the club you leave mid-season gets a workable squad back', () => {
+  const g = start('norwich', 5);
+  for (const p of K.mine(g).slice(8)) Sim.move(g, p, '');
+  S.fire(g, 'Testing.'); S.takeJob(g, g.jobs[0]);
+  const n = Sim.squad(g, 'norwich').length;
+  assert.ok(n >= 18 && n <= 34, `norwich has ${n}`);
+});

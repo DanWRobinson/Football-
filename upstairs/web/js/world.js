@@ -73,10 +73,11 @@ export function settle(g, c) {
   }
   const key = ps.slice().sort((a, b) => b.a - a.a).slice(0, 11);
   for (const p of ps) p.w = Math.max(0.2, Math.round(wageFor(p.a, p.age) * (0.85 + rnd(g) * 0.3) * 100) / 100);
-  for (const p of key) if (p.y === 1 && p.age < 31 && chance(g, 0.7)) p.y = rint(g, 2, 4);       // clubs rarely let these run down
+  for (const p of key) if (p.y === 1 && p.age < 31 && chance(g, 0.9)) p.y = rint(g, 2, 4);       // clubs rarely let these run down
 }
+const seasonOf = made => +made.slice(0, 4) - (+made.slice(5, 7) < 7 ? 1 : 0);          // squads from March 2027 are 2026-27's
 export function newGame(data, clubId, seed, name = '') {
-  const g = { v: VERSION, rs: seed | 0, nid: 1, year: 2026, stage: 0, P: {}, M: {}, C: {}, L: [], news: [], neg: {}, name, made: data.made };
+  const g = { v: VERSION, rs: seed | 0, nid: 1, year: seasonOf(data.made), stage: 0, P: {}, M: {}, C: {}, L: [], news: [], neg: {}, name, made: data.made };
   for (const c of data.clubs) g.C[c.id] = { id: c.id, n: c.name, s: c.short, tier: c.tier, lvl: c.lvl, W: c.lvl, B: c.lvl, last: c.last, c: c.c, m: '' };
   for (const c of data.abroad || []) g.C['~' + c.id] = { id: '~' + c.id, n: c.name, s: c.short, tier: 0, lvl: 0, W: 0, B: 0, last: null, c: ['#444444', '#ffffff'], m: '', at: c.at };
   for (const c of data.clubs) { setPlayers(g, g.C[c.id], c.sq); settle(g, g.C[c.id]); }

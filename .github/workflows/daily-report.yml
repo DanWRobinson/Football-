@@ -100,6 +100,19 @@ jobs:
             rm -rf site/watch site/stremio
           }
 
+      # Upstairs is a separate game that shares this site: if it fails, publish everything else without it.
+      # Its squad pages are cached for six days, so most runs only rebuild the page.
+      - name: Build Upstairs
+        run: |
+          timeout 900 python -m upstairs refresh --db data/footy.db || {
+            echo "::warning::Upstairs squads not refreshed - using the last saved copy"
+            git checkout -- upstairs/data/world.json
+          }
+          python -m upstairs build --out site || {
+            echo "::warning::Upstairs build failed - publishing without it"
+            rm -rf site/upstairs
+          }
+
       # open the real page in a browser before publishing: no script errors, nothing cut off
       - uses: actions/setup-node@v4
         with:
@@ -113,6 +126,12 @@ jobs:
             FOOTY_WATCH_PAGE=site/watch/index.html python -m pytest -q tests/test_watch_browser.py || {
               echo "::warning::Watch page failed its browser check - publishing the report without it"
               rm -rf site/watch site/stremio
+            }
+          fi
+          if [ -f site/upstairs/index.html ]; then
+            UPSTAIRS_PAGE=site/upstairs/index.html python -m pytest -q tests/test_upstairs_browser.py || {
+              echo "::warning::Upstairs failed its browser check - publishing everything else without it"
+              rm -rf site/upstairs
             }
           fi
 

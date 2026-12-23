@@ -1,7 +1,7 @@
 // What lands on your desk. Each card has make (the facts, saved), view (the words) and act (what you chose).
 import { rnd, rint, pick, norm, chance, clamp, weighted, shuffle } from './rng.js';
 import { value, wageFor, nice, money, wage, POSN, TRAIT, STYLE, FORM, surname, ord } from './values.js';
-import { fit, eye, squad, posOf, DIV, RULES, strength } from './sim.js';
+import { fit, eye, squad, posOf, DIV, RULES, ROUNDS, strength } from './sim.js';
 import { makePlayer, makeManager, mgrWage, OWNERS } from './world.js';
 import { person, anyone } from './names.js';
 import * as K from './market.js';
@@ -82,7 +82,7 @@ export const CARDS = {
       const nd = needs(g).slice(0, 3);
       for (const { pos } of nd) {
         const [a, b] = targets(g, pos);
-        if (a || b) return { pos, a: a && { ...quote(g, a), c: a.c }, b: b && b !== a ? { ...quote(g, b), c: b.c } : null };
+        if (a || b) return { pos, n: g.me.in.length, a: a && { ...quote(g, a), c: a.c }, b: b && b !== a ? { ...quote(g, b), c: b.c } : null };
       }
       return null;
     },
@@ -90,7 +90,7 @@ export const CARDS = {
       const m = boss(g), n = his[d.pos], last = lastDay(g), A = still(g, d.a), B = still(g, d.b), o = [];
       const v = B ? K.view(g, P(g, d.b.id)) : null;
       if (A) o.push({ k: 'a', l: `Back him: sign ${surname(P(g, d.a.id).n)}`, h: quoteHint(g, d.a), x: K.afford(g, d.a.fee, false, d.a.w), p: d.a.id });
-      if (B) o.push({ k: 'b', l: `Offer your scouts’ pick: ${surname(P(g, d.b.id).n)}`, h: `${quoteHint(g, d.b)} ${v.phi > club(g).lvl + 4 ? 'Could become better than anyone you have.' : 'One for later.'} ${K.opinion(g, P(g, d.b.id)).ok ? '' : 'He won’t start him.'}`, x: K.afford(g, d.b.fee, false, d.b.w), p: d.b.id });
+      if (B) o.push({ k: 'b', l: `Offer your scouts’ pick: ${surname(P(g, d.b.id).n)}`, h: `${quoteHint(g, d.b)} ${v.phi > club(g).lvl + 4 ? 'Could become better than anyone you have.' : 'One for later.'} ${K.opinion(g, P(g, d.b.id)).ok ? '' : 'Your manager wouldn’t play him.'}`, x: K.afford(g, d.b.fee, false, d.b.w), p: d.b.id });
       if (!last) o.push({ k: 'c', l: 'Tell him he’ll have one by the deadline', h: 'He’ll hold you to it.' });
       o.push({ k: 'd', l: 'Say no', h: m.d > 0.6 ? 'He won’t take it well.' : 'He’ll be disappointed.' });
       return { from: mgr(g), t: last ? `He wants a ${n} tonight` : `He wants a ${n}`, b: pick2(d.pos + m.i, [`“We’re short ${AT[d.pos]} and everyone can see it. I need one who can play my way.”`, `“I’m not asking for the moon. One ${n}, ready to play. That’s all.”`, `“If we go into the season with what we’ve got ${AT[d.pos]}, don’t blame me.”`]), o };
@@ -139,7 +139,7 @@ export const CARDS = {
   renew: {
     w: g => (['oct', 'nov', 'jan', 'mar', 'jul'].includes(stage(g).k) ? 3.2 : 0),
     make(g) {
-      const p = mine(g).filter(q => q.y <= (stage(g).k === 'jul' ? 2 : 1) && !q.noRenew && q.a > club(g).lvl - 6 && q.age < 35).sort((a, b) => value({ ...b, y: 3 }) - value({ ...a, y: 3 }))[0];
+      const p = mine(g).filter(q => q.y <= (stage(g).k === 'jul' ? 2 : 1) && !q.noRenew && q.sg !== g.year && q.a > club(g).lvl - 6 && q.age < 35).sort((a, b) => value({ ...b, y: 3 }) - value({ ...a, y: 3 }))[0];
       if (!p) return null;
       return { id: p.i, w: K.renewAsk(g, p), y: p.age >= 31 ? 2 : p.age >= 28 ? 3 : 4, rc: nice(value({ ...p, y: 3 }) * 1.35) };
     },
@@ -155,7 +155,7 @@ export const CARDS = {
     act(g, d, i) {
       const p = P(g, d.id), low = nice(d.w * 0.88);
       if (i === 3) { p.noRenew = 1; p.m = clamp(p.m - 8, 0, 100); return done('His agent says he’ll keep his options open.', fx(g, { rel: K.rank(g, p) < 8 ? -3 : 0 })); }
-      if (i === 2 && rnd(g) > 0.15 + p.m / 160) { p.noRenew = 1; p.m = clamp(p.m - 12, 0, 100); return done(`${surname(p.n)} turns it down, and lets the dressing room know what you offered.`, fx(g, { mood: -2 })); }
+      if (i === 2 && rnd(g) > 0.15 + p.m / 160) { p.noRenew = 1; p.m = clamp(p.m - 12, 0, 100); return done(`${surname(p.n)} turns it down, and word of the offer gets round the dressing room.`, fx(g, { mood: -2 })); }
       const r = K.renew(g, p.i, i === 0 ? d.w : low, d.y, i === 1 ? d.rc : 0);
       if (r.r !== 'yes') return { again: 1, t: r.t };
       return done(r.t, r.chips);
@@ -172,7 +172,7 @@ export const CARDS = {
     act(g, d, i) {
       const p = P(g, d.id); p.moan = 1;
       if (i === 0) { p.m += 18; p.won = 1; later(g, 'play', { id: p.i }); return done(`He leaves smiling. ${boss(g) ? surname(boss(g).n) : 'The manager'} isn’t when he hears.`, fx(g, { rel: -7 })); }
-      if (i === 1) { p.ls = 1; p.m += 6; return done('“Thanks for being straight with me.” His agent is on the phone before he’s out of the building.'); }
+      if (i === 1) { p.ls = 1; p.m += 6; return done('He takes it well. His agent is on the phone before he’s out of the building.'); }
       if (rnd(g) < 0.45) { p.m += 14; return done('He nods. He’s first in for training the next morning.'); }
       p.m -= 8; return done('He says nothing, and says it loudly.', fx(g, { mood: -2 }));
     },
@@ -307,7 +307,7 @@ export const CARDS = {
   hot: {
     w: g => (['nov', 'jan', 'feb'].includes(stage(g).k) ? 1.2 : 0),
     make(g) { const r = g.L[club(g).tier].r, p = mine(g).filter(q => q.g >= 4 && q.g / Math.max(q.st, 1) > (q.pos === 'ST' ? 0.5 : 0.32) && !q.hot).sort((a, b) => b.g - a.g)[0]; if (!p || r < 8) return null; p.hot = 1; return { id: p.i, x: Math.max(1, Math.round(p.g * (0.55 + rnd(g) * 0.2))) }; },
-    view(g, d) { const p = P(g, d.id); return { from: who(g, 'data'), p: p.i, t: `${surname(p.n)} can’t keep this up`, b: `“${p.g} goals from chances worth about ${d.x}. He’s a good finisher having a lucky year. If you were ever going to sell him, this is what the top of the market looks like.”`, o: [{ l: 'Put the word out quietly', h: 'Expect a big bid when the window’s open.' }, { l: 'Give him a new contract while he’s happy', h: 'You’d be paying for the hot streak.' }, { l: 'Ignore it', h: 'The fans sing his name. Let them.' }] }; },
+    view(g, d) { const p = P(g, d.id); return { from: who(g, 'data'), p: p.i, t: `${surname(p.n)} can’t keep this up`, b: `“${p.g} goals from chances worth about ${d.x}. He’s a good finisher having a lucky year. If you were ever going to sell him, this is what the top of the market looks like.”`, o: [{ l: 'Put the word out quietly', h: 'Expect a big bid when the window’s open.' }, { l: 'Give him a new contract while he’s happy', h: 'You’d be paying for the hot streak.', x: p.sg === g.year ? 'He’s already signed one this season.' : '' }, { l: 'Ignore it', h: 'The fans sing his name. Let them.' }] }; },
     act(g, d, i) { const p = P(g, d.id); if (i === 0) { p.ls = 1; p.pub += 3; p.hype = 1; return done('Three agents ring before you’ve put the phone down.', fx(g, { rel: -3 })); } if (i === 1) { const w = nice(K.renewAsk(g, p) * 1.15), r = K.renew(g, p.i, w, 4); return r.r === 'yes' ? done(r.t + ` He’s on ${wage(w)}.`, r.chips.concat(fx(g, { fans: 5 }))) : { again: 1, t: r.t }; } return done('He scores on Saturday. Naturally.', fx(g, { fans: 2 })); },
   },
   vet: {
@@ -318,7 +318,7 @@ export const CARDS = {
   },
   bonus: {
     w: g => (stage(g).k === 'mar' && posOf(g, club(g).id) <= mid(g, g.me.tgt) + 2 ? 2.2 : 0), make: () => ({}),
-    view(g) { return { from: { n: 'The players’ committee', r: 'Dressing room' }, t: 'The players want a bonus', b: `“If we get there, we want it to mean something. ${money(cash(g, 16))} between us. We’re only asking.” There are ${boss(g) ? 'nine' : 'ten'} games left and they’ve picked their moment.`, o: [{ l: 'Agree to all of it', h: 'You’ll have a happy team for the run-in.' }, { l: 'Pay half, and only if they do it', h: 'Fair enough, most of them will say.' }, { l: 'They’re already paid to win', h: 'Correct, and cold.' }] }; },
+    view(g) { return { from: { n: 'The players’ committee', r: 'Dressing room' }, t: 'The players want a bonus', b: `“If we get there, we want it to mean something. ${money(cash(g, 16))} between us. We’re only asking.” There are ${ROUNDS[club(g).tier] - g.L[club(g).tier].r} games left and they’ve picked their moment.`, o: [{ l: 'Agree to all of it', h: 'You’ll have a happy team for the run-in.' }, { l: 'Pay half, and only if they do it', h: 'Fair enough, most of them will say.' }, { l: 'They’re already paid to win', h: 'Correct, and cold.' }] }; },
     act(g, d, i) { return i === 0 ? done('You can hear them from upstairs.', fx(g, { cash: -cash(g, 16), mood: 11 })) : i === 1 ? done('They shake on it.', fx(g, { cash: -cash(g, 5), mood: 4 })) : done('They go back down the stairs very quietly.', fx(g, { mood: -10, conf: 4 })); },
   },
   mouth: {
@@ -382,7 +382,8 @@ const tidyText = s => s.replace(/\s+/g, ' ').trim();
 const neat = v => ({ ...v, b: tidyText(v.b), o: v.o.map(o => ({ ...o, h: tidyText(o.h) })) });
 
 // ---- dealing and answering ----
-const card = (g, type, d) => ({ id: g.nid++, type, d, done: 0 });
+const card = (g, type, d) => ({ id: g.nid++, type, d, m: club(g).m, done: 0 });
+const HIS = new Set(['want', 'quits', 'sackq', 'poach', 'mouth', 'row']);      // cards that mean nothing once the manager they're about has gone
 export function push(g, type) { const C = CARDS[type], d = C.make(g); if (d) g.cards.unshift(card(g, type, d)); return !!d; }
 export function deal(g) {
   g.cards = [];
@@ -407,7 +408,17 @@ export function look(g, c) {                                         // a card's
 const gone = (g, c) => {                                             // the player a card is about has left
   const id = c.d.id; return id && !(g.P[id] && (g.P[id].c === g.me.club || c.type === 'vet'));
 };
-export function tidy(g) { for (const c of g.cards) if (!c.done && gone(g, c)) { c.done = 1; c.v = { from: { n: '', r: '' }, t: 'No longer needed', b: '' }; c.res = 'He’s left the club.'; c.chips = []; } }
+export function tidy(g) {                                            // settle cards that events have overtaken
+  for (const c of g.cards) {
+    if (c.done) continue;
+    if (HIS.has(c.type) && (!boss(g) || (c.m && c.m !== club(g).m))) Object.assign(c, { done: 1, v: { from: { n: '', r: '' }, t: 'No longer needed', b: '' }, res: 'The manager it was about has gone.', chips: [] });
+    else if (gone(g, c)) Object.assign(c, { done: 1, v: { from: { n: '', r: '' }, t: 'No longer needed', b: '' }, res: 'He’s left the club.', chips: [] });
+    else if (c.type === 'want' && boss(g)) {
+      const got = g.me.in.slice(c.d.n).map(x => g.P[x[0]]).find(p => p && p.pos === c.d.pos && p.c === g.me.club && p.won !== -1);
+      if (got) { const v = neat(CARDS.want.view(g, c.d)); Object.assign(c, { done: 1, v, res: `${surname(got.n)} is the ${his[c.d.pos]} he asked for.`, chips: fx(g, { rel: 4 }) }); }
+    }
+  }
+}
 export function choose(g, id, i) {
   const c = g.cards.find(x => x.id === id);
   if (!c || c.done) return null;                                     // a second tap does nothing

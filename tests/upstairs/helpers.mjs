@@ -11,6 +11,7 @@ export const dice = (s = 1) => () => { s = (s * 48271) % 2147483647; return s / 
 // Bots answer every card, then move on. `pickOpt(g, card, view, rnd)` returns an option index.
 export function clear(g, pickOpt, rnd) {
   for (let n = 0; n < 60; n++) {
+    for (const x of g.cards) D.look(g, x);                             // the screen draws every card, not just the next one
     const c = g.cards.find(x => !x.done);
     if (!c) return;
     const v = D.look(g, c), ok = v.o.map((o, i) => i).filter(i => !v.o[i].x);

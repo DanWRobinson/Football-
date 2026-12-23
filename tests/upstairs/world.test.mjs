@@ -20,6 +20,12 @@ test('clubs start at their real strength, with real players', () => {
   assert.ok(data.clubs.find(c => c.id === 'liverpool').sq.filter(r => names.has(r[0])).length >= 20);
 });
 
+test('the first season is the one the squads came from', () => {
+  assert.equal(newGame({ ...data, made: '2026-12-23' }, 'norwich', 1).year, 2026);
+  assert.equal(newGame({ ...data, made: '2027-03-01' }, 'norwich', 1).year, 2026);
+  assert.equal(newGame({ ...data, made: '2027-08-01' }, 'norwich', 1).year, 2027);
+});
+
 test('every club plays a full double round-robin with believable scores', () => {
   const g = newGame(data, 'norwich', 9);
   Sim.playTo(g, 0.5); Sim.playTo(g, 1);

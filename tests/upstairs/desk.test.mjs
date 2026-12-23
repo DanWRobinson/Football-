@@ -38,6 +38,7 @@ test('every card builds, reads properly and resolves for every option', () => {
       const r = D.choose(g, c.id, i);
       assert.ok(r && (r.again || r.res), `${type} option ${i} has an outcome`);
       if (!r.again) assert.doesNotMatch(r.res, /undefined|NaN/, `${type}: ${r.res}`);
+      if (REAL.has(v.from.n)) assert.doesNotMatch(v.b + r.res, /“/, `${type} puts words in a real player’s mouth: ${r.res}`);
     }
     assert.ok(made, `${type} never appeared`);
   }
@@ -69,4 +70,24 @@ test('a card about a player who has just been sold is withdrawn', () => {
   g.cards = [{ id: 'z', type: 'renew', d: { id: p.i, w: 10, y: 3, rc: 100 }, done: 0 }];
   K.sell(g, p.i, 'west ham', 5000, 0); D.tidy(g);
   assert.equal(D.open(g), 0);
+});
+
+test('buying the player he asked for settles the card', () => {
+  const g = start('norwich', 3), c = make(g, 'want'), pos = c.d.pos;
+  g.stage = 0; g.me.kitty = g.me.grant = 1e6; g.me.cap = 1e5;
+  const p = Object.values(g.P).find(q => q.c && q.c !== 'norwich' && q.pos === pos && K.keen(g, q) === 2 && K.opinion(g, q).ok);
+  K.sign(g, p.i, 100, false, 3, 5); D.tidy(g);
+  assert.equal(D.open(g), 0); assert.match(g.cards[0].res, /he asked for/);
+});
+
+test('when the manager goes, everything else on the desk can still be read', () => {
+  for (const type in D.CARDS) {
+    if (type === 'hire') continue;
+    const g = start('norwich', 20), c = make(g, type);
+    if (!c) continue;
+    const r = D.sackManager(g); D.push(g, r.next); D.tidy(g);
+    for (const x of g.cards) assert.ok(D.look(g, x).t, type);
+    if (['want', 'quits', 'sackq', 'poach', 'mouth', 'row'].includes(type)) assert.ok(c.done, `${type} was about the old manager`);
+    assert.equal(g.cards[0].type, 'hire');
+  }
 });

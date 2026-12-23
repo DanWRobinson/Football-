@@ -1,0 +1,108 @@
+// Plays Upstairs in a real browser. Usage: node browser.cjs <page url> <scenario>. Prints one line of JSON.
+const { chromium } = require('playwright');
+const [, , URL_, SCENE] = process.argv, BAD = /undefined|NaN|\bnull\b|\[object|Infinity/;
+const KEY = 'upstairs:save';
+
+(async () => {
+  const b = await chromium.launch(), errs = [], out = { errs, wide: [], words: [] };
+  const open = async (o = {}, init) => {
+    const x = await b.newContext({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce', ...o }), p = await x.newPage(); p.setDefaultTimeout(12000);
+    p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+    await p.clock.install(); if (init) await p.addInitScript(init);
+    await p.goto(URL_); return p;
+  };
+  const hit = async (p, sel) => { await (typeof sel === 'string' ? p.locator(sel) : sel).click(); await p.clock.runFor(400); };   // a tap, then a breath
+  const start = async (p, tier, club) => { await p.click(`[data-a=tier][data-v="${tier}"]`); await p.click(`[data-a=club][data-v="${club}"]`); await hit(p, '[data-a=begin]'); await hit(p, '[data-a=ready]'); };
+  const tab = (p, t) => p.click(`#tabs [data-v=${t}]`);
+  const check = async (p, where) => {
+    const r = await p.evaluate(() => ({ w: document.documentElement.scrollWidth - innerWidth, t: document.body.innerText }));
+    if (r.w > 0) out.wide.push(where);
+    const m = r.t.match(BAD); if (m) out.words.push(`${where}: ${r.t.slice(Math.max(0, m.index - 60), m.index + 40)}`);
+  };
+  const left = p => p.locator('.memo[data-open]').count();
+  const answer = async (p, which) => {
+    for (let k = 0; k < 40 && await left(p); k++) {                  // a tap can fall inside the double-tap guard, so keep going
+      const o = p.locator('.memo[data-open]').first().locator('.opt > button:first-child:not(:disabled)'), n = await o.count();
+      await o.nth(which(k, n)).click(); await p.clock.runFor(400);
+    }
+  };
+  const sackHim = async p => {                                       // every screen has to cope with nobody in charge
+    await tab(p, 'club'); await hit(p, '[data-a=ask][data-v=sack]'); await hit(p, '[data-a=sack]'); await check(p, 'no manager');
+    for (const t of ['squad', 'market']) { await tab(p, t); await check(p, `${t}, no manager`); await p.locator('.row').first().click(); await check(p, `${t} file, no manager`); await p.click('#sheet .x'); }
+    await tab(p, 'league'); await tab(p, 'club'); await check(p, 'club, no manager'); await tab(p, 'desk'); out.sacked = await p.locator('.memo[data-open] h3').first().textContent();
+  };
+  const season = async (p, which) => {
+    const over = () => p.locator('[data-a=next], [data-a=job]').count(), seen = new Set();
+    for (let s = 0; s < 30; s++) {
+      const day = await p.locator('.date p').count() ? await p.textContent('.date p') : '';
+      if (!seen.has(day)) { seen.add(day); for (const t of ['squad', 'market', 'league', 'club', 'desk']) { await tab(p, t); await check(p, `${t} ${day}`); } }
+      if (await over()) break;
+      if (day.startsWith('25 July') && !out.sacked && !await p.locator('.memo[data-open] h3', { hasText: /want your manager|had enough/ }).count()) await sackHim(p);
+      await answer(p, which); await check(p, `answered ${day}`);
+      await p.click('[data-a=advance]'); await p.clock.runFor(400);
+      if (await over()) { await check(p, 'the end'); for (const t of ['squad', 'market', 'league', 'club', 'desk']) { await tab(p, t); await check(p, `${t} at the end`); } }
+    }
+    return p.textContent('h1');
+  };
+
+  if (SCENE === 'season-light' || SCENE === 'season-dark') {
+    const dark = SCENE === 'season-dark', p = await open({ colorScheme: dark ? 'dark' : 'light' });
+    await check(p, 'start'); await start(p, dark ? 5 : 1, dark ? 'wealdstone' : 'liverpool');
+    out.end = await season(p, dark ? (k, n) => n - 1 : k => k % 2);
+    const next = p.locator('[data-a=next]'); out.jobs = await p.locator('[data-a=job]').count();
+    await hit(p, await next.count() ? next : p.locator('[data-a=job]').first());
+    await check(p, 'next brief'); await hit(p, '[data-a=ready]'); await check(p, 'next desk'); out.cards = await left(p);
+  }
+  if (SCENE === 'resume') {
+    const p = await open(); await start(p, 2, 'norwich'); const n = await left(p);
+    await p.locator('.memo[data-open] .opt > button:first-child:not(:disabled)').last().click();
+    const said = await p.locator('.memo.done h3').first().textContent();
+    await p.reload();
+    out.same = await p.locator('.memo.done h3').first().textContent() === said; out.n = [n, await left(p)];
+  }
+  if (SCENE === 'bad-save') {
+    out.notes = [];
+    for (const v of ['{"v":1,"half":', '{"v":0}', '{"v":1,"P":{"keys":["i"],"rows":[]},"C":{},"cards":[]}']) {
+      const p = await open(); await p.evaluate(([k, t]) => localStorage.setItem(k, t), [KEY, v]); await p.reload();
+      out.notes.push([await p.locator('.note').textContent(), await p.evaluate(() => localStorage.getItem('upstairs:unreadable')) === v]);
+      await start(p, 2, 'norwich'); await p.reload(); out.after = await p.locator('.memo').count(); await p.context().close();
+    }
+  }
+  if (SCENE === 'undrawable') {
+    const p = await open(); await start(p, 2, 'norwich'); await p.clock.runFor(400);
+    await p.evaluate(k => { const g = JSON.parse(localStorage.getItem(k)); g.cards[0].type = 'nonsense'; window.onpagehide = null; sessionStorage.bad = JSON.stringify(g); }, KEY);
+    await p.evaluate(k => localStorage.setItem(k, sessionStorage.bad), KEY); await p.reload();
+    out.note = await p.locator('.note').textContent(); await start(p, 2, 'norwich'); out.after = await p.locator('.memo').count();
+  }
+  if (SCENE === 'double-tap' || SCENE === 'double-tap-slow') {
+    const p = await open(); if (SCENE === 'double-tap-slow') await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: 8 });
+    await start(p, 2, 'norwich'); const n = await left(p);
+    await p.locator('.memo[data-open] .opt > button:first-child:not(:disabled)').last().dblclick(); await p.clock.runFor(400);
+    out.answered = await p.locator('.memo.done').count(); out.was = n;
+    await answer(p, (k, c) => c - 1); const [, , y] = [0, 0, await p.textContent('.date p')];
+    await p.locator('[data-a=advance]').dblclick(); await p.clock.runFor(400);
+    out.dates = [y, await p.textContent('.date p')]; out.untouched = await p.locator('.memo.done').count();
+  }
+  if (SCENE === 'no-storage') {
+    const p = await open({}, "Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } });");
+    await start(p, 3, 'reading'); await p.clock.runFor(400); await tab(p, 'club'); await tab(p, 'desk');
+    out.note = await p.locator('.note').textContent(); await answer(p, (k, c) => c - 1); await p.click('[data-a=advance]'); out.h = await p.textContent('h1');
+  }
+  if (SCENE === 'buy') {
+    const p = await open(); await start(p, 1, 'arsenal'); await tab(p, 'squad');
+    const n = async () => { await tab(p, 'squad'); return parseInt(await p.textContent('.date p'), 10); }, was = await n();
+    await tab(p, 'market'); await p.click('[data-a=sort][data-v=later]');
+    for (let i = 0; i < 20; i++) {
+      await p.locator('#found .row').nth(i).click();
+      const go = p.locator('[data-a=go][data-v=bid]');
+      if (await go.count()) {
+        await hit(p, go); await p.$eval('#slide', e => { e.value = 100; e.dispatchEvent(new Event('input', { bubbles: true })); });
+        if (await p.locator('#bidbtn').isEnabled()) { await hit(p, '#bidbtn'); await check(p, 'terms'); const s = p.locator('[data-a=sign]'); if (await s.count() && await s.isEnabled()) { await hit(p, s); out.said = await p.locator('#sheet .say.big').textContent(); await p.click('#sheet .btn'); break; } }
+      }
+      await p.click('#sheet .x');
+    }
+    out.squad = [was, await n()]; await p.locator('.row').first().click();
+    await p.click('[data-a=go][data-v=offers]'); await check(p, 'offers'); await p.keyboard.press('Escape'); out.closed = !await p.evaluate(() => document.getElementById('sheet').open);
+  }
+  console.log(JSON.stringify(out)); await b.close();
+})().catch(e => { console.error(e); process.exit(1); });

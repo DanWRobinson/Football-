@@ -22,6 +22,7 @@ export function takeJob(g, cid) {
   g.hist ||= [];
   g.sacked = null; g.jobs = null; g.cards = []; g.rev = null; g.report = null; g.neg = {};
   for (const p of Object.values(g.P)) p.k = 0;
+  if (old && old.club !== cid) refill(g, g.C[old.club]);              // whoever replaces you sorts the squad out
   if (stage(g).k === 'end') return nextSeason(g);
   openBooks(g, 1 - STAGES[g.stage].f * 0.7);
   say(g, `You take over at ${c.n}.`);
@@ -276,7 +277,7 @@ function refill(g, c) {                                              // keep the
       add({ pos: slot, age: rint(g, 21, 28), a: norm(g, Math.max(c.W + 1.5, (low ? low.a : 0) + 3), 1.5), y: rint(g, 2, 4), home });
       if (low && ps.length > 26) { K.join(g, low, '', low.w, 0); ps = ps.filter(p => p !== low); }
     } else if (s.s > c.W + 1.2 && s.xi.length) {                     // too good to keep: someone gets sold
-      const p = s.xi.map(x => x[0]).sort((a, b) => b.a - a.a)[rint(g, 0, 3)], l = Object.values(g.C).filter(o => o.id !== c.id && o.id !== g.me.club && Math.abs(o.lvl - p.a) < 5);
+      const p = s.xi.map(x => x[0]).sort((a, b) => b.a - a.a)[rint(g, 0, 3)], l = Object.values(g.C).filter(o => o.id !== c.id && o.id !== g.me.club && Math.abs(o.lvl - p.a) < 5 && squad(g, o.id).length < 27);
       if (!p || !l.length) break;
       K.join(g, p, pick(g, l).id, wageFor(p.a, p.age), rint(g, 2, 4)); ps = ps.filter(q => q !== p);
     } else break;

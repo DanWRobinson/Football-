@@ -77,3 +77,17 @@ test('a signing the manager does not fancy costs you with him', () => {
   K.sign(g, p.i, 100, false, 3, 5);
   assert.ok(K.boss(g).rel < rel); assert.equal(p.won, -1);
 });
+
+test('a new signing cannot be sold on the same season', () => {
+  const g = start('norwich', 2), p = Object.values(g.P).filter(q => !q.c).sort((a, b) => b.a - a.a)[0];
+  g.me.kitty = g.me.grant = 1e6; g.me.cap = 1e5;
+  assert.equal(K.sign(g, p.i, 0, true, 3, 10).r, 'yes');
+  assert.deepEqual(K.offers(g, p.i), []);
+  g.year++; assert.ok(Array.isArray(K.offers(g, p.i)));
+});
+
+test('one new contract a season, so nobody can be cheered up on repeat', () => {
+  const g = start('norwich', 2), p = K.mine(g)[0]; g.me.cap = 1e5; p.m = 40;
+  assert.equal(K.renew(g, p.i, 10, 1).r, 'yes'); const m = p.m;
+  assert.equal(K.renew(g, p.i, 10, 1).r, 'no'); assert.equal(p.m, m);
+});

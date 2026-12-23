@@ -62,11 +62,12 @@ const suit = (g, cid, p) => {                                       // how attra
   let d = c.lvl - (from ? from.lvl : c.lvl - 6);
   if (from && p.a < from.lvl - 3) d += 6;                            // not playing where he is
   if (from && from.tier !== 1 && c.tier === 1) d += 4;
-  if (from && from.tier === 0) d += c.tier === 1 ? 5 : -5;
-  if (p.a > c.lvl + 7) d -= (p.a - c.lvl - 7) * 1.5;
+  if (from && from.tier === 0) d += from.lvl > 76.5 ? -4 : c.tier === 1 ? 5 : -7;       // the giants abroad don't sell easily
+  if (from && from.tier && c.tier > from.tier) d -= 3 * (c.tier - from.tier);          // nobody likes dropping a division
+  if (p.a > c.lvl + 6) d -= (p.a - c.lvl - 6) * 2;
   return d;
 };
-export function keen(g, p, cid = g.me.club) { const d = suit(g, cid, p) + p.nz * 1.5; return d >= -2.5 ? 2 : d >= -8 ? 1 : 0; }
+export function keen(g, p, cid = g.me.club) { const d = suit(g, cid, p) + p.nz; return d >= -2.5 ? 2 : d >= -8 ? 1 : 0; }
 export const KEEN = ['Not interested', 'Could be talked round', 'Would come'];
 export function ask(g, p) {
   const from = g.C[p.c];
@@ -162,7 +163,7 @@ export function buyers(g, p, n = 3) {
 }
 export function offers(g, pid) {                                     // hawk him around: one go per stage
   const p = g.P[pid];
-  if (!isOpen(g)) return [];
+  if (!isOpen(g) || p.new === g.year) return [];                     // nobody buys what you've just bought
   if (p.of && p.of.s === g.stage && p.of.y === g.year) return p.of.l;
   const seen = new Set(), l = [];
   for (const c of buyers(g, p, 3)) {
@@ -203,9 +204,10 @@ export function renewAsk(g, p) {
 }
 export function renew(g, pid, w, y, rc = 0) {
   const p = g.P[pid], b = bill(g) - p.w + w;
+  if (p.sg === g.year) return { r: 'no', t: 'He’s already signed one new contract this season.' };
   if (b > g.me.cap * 1.1) return { r: 'cant', t: `That takes the wage bill to ${wage(b)}, more than 10% over the cap.` };
   const over = b > g.me.cap && w > p.w;
-  p.w = w; p.y = y; p.rc = rc; p.m = clamp(p.m + 15, 0, 100); p.noRenew = 0;
+  p.sg = g.year; p.w = w; p.y = y; p.rc = rc; p.m = clamp(p.m + 15, 0, 100); p.noRenew = 0;
   say(g, `${p.n} signs a new deal to ${g.year + y}.`);
   return { r: 'yes', t: `${surname(p.n)} signs until ${g.year + y}.${over ? ' It breaks the wage cap.' : ''}`, chips: fx(g, { rel: 2, conf: over ? -2 : 0 }) };
 }

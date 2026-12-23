@@ -1,5 +1,6 @@
 """Upstairs: the club and squad snapshot the game starts from."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -54,6 +55,38 @@ def test_snapshot_is_complete():
     assert mean == sorted(mean, reverse=True)
     assert sum(len(c["sq"]) >= 15 for c in cs) >= 110          # the game fills any gaps itself
     for c in cs:
-        assert len(c["c"]) == 2 and c["name"] and c["short"]
+        assert len(c["c"]) in (2, 3) and c["name"] and c["short"]
         for name, nat, pos, age, value in c["sq"]:
             assert name and pos in {"GK", "CB", "FB", "MF", "WG", "ST"} and 14 <= age <= 46 and value >= 0
+
+
+def test_page_is_one_file_and_installable(tmp_path):
+    from upstairs import build
+    page = build.build(tmp_path)
+    html = page.read_text(encoding="utf-8")
+    assert html.startswith("<!DOCTYPE html>") and "<title>Upstairs</title>" in html
+    assert "/*JS*/" not in html and "https://" not in html.split("<script")[0]      # nothing fetched from elsewhere
+    man = json.loads((page.parent / "manifest.webmanifest").read_text())
+    assert man["name"] == "Upstairs" and man["scope"] == "./"                        # its own app, not BetWise's
+    assert all((page.parent / i["src"]).exists() for i in man["icons"])
+    alone = build.page(installable=False)
+    assert "manifest" not in alone.split("<style>")[0] and "serviceWorker" not in alone
+
+
+def test_bundler_refuses_what_it_cannot_join(tmp_path):
+    from upstairs import build
+    (tmp_path / "a.js").write_text("import x from './b.js';\n")
+    with pytest.raises(ValueError, match="can't bundle"):
+        build.bundle("a", tmp_path)
+    (tmp_path / "a.js").write_text("import { b } from './b.js';\nexport const a = 1;\n")
+    (tmp_path / "b.js").write_text("import { a } from './a.js';\nexport const b = 1;\n")
+    with pytest.raises(ValueError, match="circular"):
+        build.bundle("a", tmp_path)
+
+
+def test_committed_snapshot_is_tracked():
+    """The repo ignores folders called data/; this one must not be."""
+    import subprocess
+    root = Path(__file__).parent.parent
+    if (root / ".git").exists():
+        assert subprocess.run(["git", "check-ignore", "-q", "upstairs/data/world.json"], cwd=root).returncode == 1
