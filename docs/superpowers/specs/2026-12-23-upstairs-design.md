@@ -1,0 +1,80 @@
+# Upstairs: a director-of-football game (design)
+
+Date: 2026-12-23 · Working name "Upstairs" (as in "moved upstairs"); one constant to change it.
+
+## Intent
+
+Dan wants a game like Football Manager seen from the executive floor. The player is the **director of
+football**: hires the manager, does the deals, answers to an owner, and never picks the team. It is a
+**separate app** from BetWise that uses BetWise's data.
+
+## Goals
+
+1. Pick any of the 116 clubs in the top five English divisions, with its **real current squad**.
+2. A season takes about 20-30 minutes on a phone, from the summer window to the final day, as a series
+   of stages. Each stage puts a few decisions on the desk.
+3. You never pick the team. Managers have a style and opinions, and leave out signings who don't fit.
+4. Scouting is uncertain: you see a **range**, not a rating. Better scouts and scout reports narrow it.
+5. Money lasts: fees are paid over three seasons, so one bad summer hurts for three.
+6. Your job is at risk. Miss targets and you're sacked, then look for work at a smaller club. Do well
+   and bigger clubs call.
+7. The world carries on: players age, clubs go up and down, new youngsters come through.
+
+## Decided with Dan
+
+- Director of football first; the owner role comes later.
+- Separate app: own folder, address, icon and name. No link to BetWise in either direction.
+- **Real players**: names, ages, positions, nationalities and market values from FotMob squad pages.
+  Wages, contracts, potential and playing traits are made up.
+- **Managers, owners, scouts, agents and journalists are invented**, because the game puts words in their
+  mouths and the site is public. Off-field stories only ever involve invented people. Real players only
+  appear in ordinary football situations: transfers, contracts, game time, injuries, form.
+
+## Non-goals (v1)
+
+Owner mode, European competitions (qualifying for them pays money), a loan market, tactics, match-day
+control, more than one saved career, accounts or syncing between devices.
+
+## Anti-goals
+
+- A decision with an obviously right answer. Every option costs something.
+- Results that feel arbitrary. The game says why: who the manager left out, and who didn't fit.
+- Anything that reads as a real claim about a real person. The start screen says it is fiction.
+
+## Constraints
+
+Static files on the existing GitHub Pages site at `/upstairs/`, built by the existing Action. No server.
+Works offline once opened. Saves on the phone. Must work at 360px wide, in light and dark.
+
+## Approaches
+
+1. **One static page with its own rules engine, separate from the screens (chosen).** Free to host, works
+   offline, and the rules can be tested by playing thousands of matches with no screen.
+2. **Streamlit app like the dashboard.** Less new code, but needs a running server and is poor on a phone.
+3. **Native iPhone app.** Best feel, but needs a Mac, a developer account and review.
+
+## How it plays
+
+**Stages:** 1 Jul window opens, 25 Jul pre-season, 31 Aug deadline day, 10 Oct, 21 Nov, 2 Jan window opens,
+2 Feb deadline day, 20 Mar run-in, final day and season review.
+
+**Players** have ability and potential (hidden, 0-100), two playing traits out of five (Technical, Quick,
+Strong, Tireless, Composed), wage, contract, morale. **Managers** have a style that wants two traits, a
+formation, a rating and a relationship with you. A player with both traits is ideal, one is fine, none is a
+poor fit and usually sits on the bench.
+
+**Strength** comes from the eleven the manager would pick, plus the manager and morale. Goals are Poisson.
+Starting strengths match BetWise's real ratings.
+
+**Money:** a transfer kitty for the season, a wage cap, and instalments already committed for later
+seasons. Fees can be paid up front (cheaper) or over three seasons. Sales work the same way.
+
+**Owner** has a type (e.g. impatient billionaire, supporters' trust, data-minded fund), a league target and
+one side target. Confidence moves with results against target, money and decisions.
+
+**Decisions** come from named people: the manager wants a striker, a club bids for your best player, a
+contract runs down, a promise comes due. Some choices come back later.
+
+## Left to the builder
+
+Numbers and balance, the full decision list, and the look. Balance is checked by simulated careers.
