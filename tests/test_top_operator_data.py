@@ -140,6 +140,11 @@ def test_bundler_refuses_what_it_cannot_join(tmp_path):
     (tmp_path / "b.js").write_text("import { a } from './a.js';\nexport const b = 1;\n")
     with pytest.raises(ValueError, match="circular"):
         build.bundle("a", tmp_path)
+    (tmp_path / "b.js").write_text("export const b = 1, c = 2;\n")      # c would silently go missing
+    for use in ("import { b, c } from './b.js';", "import * as B from './b.js';\nB.c();", "import * as B from './b.js';\nconst { b, c } = B;"):
+        (tmp_path / "a.js").write_text(use + "\n")
+        with pytest.raises(ValueError, match="doesn't export c"):
+            build.bundle("a", tmp_path)
 
 
 def test_committed_snapshot_is_tracked():

@@ -3,7 +3,8 @@ import { rnd, rint, pick, norm, chance, clamp, weighted, shuffle } from './rng.j
 import { TIER, value, wageFor, nice, money, surname, ord, FORM, STYLE } from './values.js';
 import { squad, squads, move, strength, fit, playTo, cupTo, newCup, newLeagues, newSeason, endLeagues, table, posOf, RULES, ROUNDS, DIV, CUPR } from './sim.js';
 import { makePlayer, makeManager, newOwner, OWNERS, MINPOS, NEED } from './world.js';
-import { part, shun } from './rivals.js';
+import { closeBooks, settleUp, bank, keep, now, bestBoss } from './record.js';
+import { sackings } from './bosses.js';
 import * as K from './market.js';
 import { deal, mkStaff, mid, tidy, open } from './desk.js';
 
@@ -14,11 +15,14 @@ export const label = y => `${y}-${String(y + 1).slice(2)}`;
 const BASE = [0, 45000, 5000, 700, 200, 70];                         // normal transfer budget by division, £k
 export const baseGrant = c => BASE[c.tier] * Math.exp(0.08 * (c.lvl - TIER[c.tier]));
 export function takeJob(g, cid) {
-  const c = g.C[cid], old = g.me;
+  const c = g.C[cid], old = g.me, him = g.M[c.m];
+  if (old && g.M[g.C[old.club].m]) settleUp(g, g.M[g.C[old.club].m]);
+  if (old) for (const p of squad(g, old.club)) bank(g, p);
+  if (him && old) settleUp(g, him);                                    // what he did before you came isn't yours
   if (old) { const o = g.C[old.club]; o.B = (o.B + o.lvl) / 2; o.W = o.lvl; for (const p of squad(g, old.club)) p.loan = 0; }
   const t = newOwner(g, c.tier), d = () => clamp(Math.round((c.lvl - 44) / 9 + norm(g, 0.6, 0.6)), 1, 5);
   g.me = { club: cid, own: t.t, oname: t.n, conf: 60, fans: 55, rep: old ? old.rep : Math.max(c.lvl, 46), staff: null, dept: { sc: d(), ac: d(), tr: d() },
-    kitty: 0, owe: [0, 0], due: [0, 0], cap: 0, cut: OWNERS[t.t].cut, prom: [], since: g.year, jobs: old ? old.jobs + 1 : 1, bonus: 0, seen: {}, told: old ? old.told : {} };
+    kitty: 0, owe: [0, 0], due: [0, 0], cap: 0, cut: OWNERS[t.t].cut, prom: [], since: g.year, jobs: old ? old.jobs + 1 : 1, bonus: 0 };
   g.me.staff = mkStaff(g);
   g.hist ||= [];
   g.sacked = null; g.jobs = null; g.cards = []; g.rev = null; g.report = null; g.neg = {};
@@ -32,9 +36,9 @@ export function takeJob(g, cid) {
 }
 function openBooks(g, share = 1) {                                   // a season's money, wage cap and targets
   const me = g.me, c = club(g), o = OWNERS[me.own], b = K.bill(g), norm_ = wageFor(c.lvl) * 13.5;
-  me.grant0 = baseGrant(c); me.grant = me.grant0 * o.kit + me.bonus;
+  me.grant0 = baseGrant(c); me.grant = me.grant0 * o.kit + me.bonus + (me.extra || 0);
   me.kitty = me.grant * share + (me.kitty < 0 ? me.kitty : me.kitty * 0.6) - me.owe[0] + me.due[0];
-  me.owe = [me.owe[1], 0]; me.due = [me.due[1], 0]; me.bonus = 0;
+  me.owe = [me.owe[1], 0]; me.due = [me.due[1], 0]; me.bonus = 0; me.extra = 0;
   me.cap = me.cap ? Math.max(me.cap * 0.45 + norm_ * 0.55, norm_ * 0.85) : Math.max(b * 1.05, norm_);
   Object.assign(me, { spent: 0, sold: 0, in: [], out: [], sacks: 0, boost: 0, data: 0, phys: 1, warned: 0, poached: 0, up: {}, sp: 0, leg: 0, doc: 0, spo: 0, fr: 0, forum: 0, boil: 0, kar: 0, lastq: -1 });
   me.sea = newSeason(g.L[c.tier].r, g.stage);
@@ -65,6 +69,7 @@ export function advance(g) {
   if (from.k in K.WINDOWS) {
     const d = K.aiMarket(g, { jul: 45, aug: 45, dead: 25, jan: 25, feb: 20 }[from.k]);
     for (const x of d.slice(0, 3)) if (x.fee) news.push(`${x.p} moves${x.from ? ` from ${x.from}` : ''} to ${x.to} for ${money(x.fee)}.`);
+    for (const x of d) if (x.cut) news.unshift(`${x.p} leaves ${x.from} for ${money(x.fee)}. Your share is ${money(x.cut)}.`);
     g.neg = {};
     if (K.lastDay(g)) settleLevels(g);
   }
@@ -92,7 +97,7 @@ function settleLevels(g) { const all = squads(g); for (const id in g.C) g.C[id].
 function clauses(g, news) {                                          // release clauses get noticed
   if (!K.isOpen(g)) return;
   for (const p of mine(g)) {
-    if (!p.rc || p.loan || value(p) < p.rc * 0.95 || !chance(g, 0.45)) continue;
+    if (!p.rc || p.loan || p.home || value(p) < p.rc * 0.95 || !chance(g, 0.45)) continue;
     const c = K.buyers(g, p, 1)[0];
     if (!c) continue;
     const fee = p.rc, n = p.n; K.sell(g, p.i, c.id, fee, 0); tidy(g);
@@ -144,7 +149,7 @@ function why(g, rep) {                                               // plain re
   const out = [], m = boss(g), n = rep.n;
   if (!n) return out;
   const d = rep.pts - rep.xp;
-  out.push(Math.abs(d) < 2.5 ? `${rep.pts} points from ${n} games, about what your squad is worth.` : d > 0 ? `${rep.pts} points from ${n} games. Your squad was worth about ${Math.round(rep.xp)}, so some of it was luck.` : `${rep.pts} points from ${n} games. Your squad was worth about ${Math.round(rep.xp)}, so you’ve been unlucky.`);
+  out.push(Math.abs(d) < 2.5 ? `${rep.pts} points from ${n} games, about what your squad is worth.` : d > 0 ? `${rep.pts} points from ${n} games. A squad like yours would usually get about ${Math.round(rep.xp)}. That’s good management, and some luck.` : `${rep.pts} points from ${n} games. A squad like yours would usually get about ${Math.round(rep.xp)}. That’s partly the manager and partly bad luck.`);
   if (m) {
     const out_ = g.me.in.map(x => g.P[x[0]]).filter(p => p && p.c === g.me.club && !p.inj && p.rn / n < 0.3 && p.age > 20);
     for (const p of out_.slice(0, 2)) out.push(fit(p, m) === 0 ? `${surname(p.n)} started ${p.rn} of ${n}. He isn’t ${surname(m.n)}’s kind of player.` : `${surname(p.n)} started ${p.rn} of ${n}. ${surname(m.n)} thinks others are better.`);
@@ -158,18 +163,12 @@ function why(g, rep) {                                               // plain re
   return out;
 }
 function churn(g, news) {                                            // other clubs sack managers too
+  const rows = [];
   for (let t = 1; t <= 5; t++) {
     const T = table(g, t), by = T.slice().sort((a, b) => g.C[b.id].W - g.C[a.id].W);
-    T.forEach((x, i) => {
-      const c = g.C[x.id];
-      if (c.id === g.me.club || i - by.indexOf(x) < 7 || x.r[0] < 8 || !chance(g, 0.16)) return;
-      const old = g.M[c.m]; if (old) { old.c = ''; part(g, old, c.id); }
-      const ps = squad(g, c.id), l = Object.values(g.M).filter(m => !m.c && Math.abs(m.q - c.lvl) < 8 && !shun(g, m, c.id));
-      const m = l.sort((a, b) => ps.reduce((s, p) => s + fit(p, b) - fit(p, a), 0))[0] || makeManager(g, c.lvl);
-      m.c = c.id; c.m = m.i;
-      if (t === club(g).tier && old) news.push(`${c.s} sack ${old.n}. ${m.n} takes over.`);
-    });
+    T.forEach((x, i) => { if (x.r[0] >= 8) rows.push([g.C[x.id], t, i - by.indexOf(x)]); });
   }
+  sackings(g, news, rows);
 }
 function promises(g, rep) {
   const me = g.me, keep = [];
@@ -193,10 +192,15 @@ function promises(g, rep) {
 }
 
 // ---- the end of the season ----
+function cast(g) {                                                   // who the season was about, for your history
+  const m = boss(g), l = mine(g).filter(p => p.se && p.se.n >= g.me.sea.n * 0.4), by = f => l.slice().sort((a, b) => f(b) - f(a))[0], b = by(p => p.se.r / p.se.n), t = by(p => p.se.g);
+  return { boss: m ? [m.i, m.n, Math.round(now(g, m).d)] : null, best: b ? [b.i, b.n, Math.round(b.se.r / b.se.n * 100) / 100] : null, top: t && t.se.g ? [t.i, t.n, t.se.g] : null };
+}
+const award = (g, t) => { const x = bestBoss(g, t); return x && x.d > 0 ? [x.m.i, x.m.n, x.m.c, Math.round(x.d)] : null; };
 export function fire(g, reason) {
   const c = club(g), me = g.me;
   g.sacked = { club: c.id, n: c.n, reason, y: g.year, d: stage(g).d };
-  if (stage(g).k !== 'end') g.hist.push({ y: g.year, club: c.id, tier: c.tier, pos: posOf(g, c.id), t: me.tgt.t, ok: 0, spent: me.spent, sold: me.sold, sack: 1 });
+  if (stage(g).k !== 'end') g.hist.push({ y: g.year, club: c.id, tier: c.tier, pos: posOf(g, c.id), t: me.tgt.t, ok: 0, spent: me.spent, sold: me.sold, sack: 1, ...cast(g) });
   me.rep = clamp(me.rep - 5, 40, 95);
   g.cards = [];
   g.jobs = openJobs(g, false);
@@ -227,33 +231,35 @@ function finish(g) {
   me.bonus = nice(prize * 0.5) + (down ? BASE[t0] * 0.18 : 0);        // half the prize money; a parachute if relegated
   const best = me.out.filter(x => x[3]).map(x => ({ n: x[1], d: x[2] - x[3] })).sort((a, b) => b.d - a.d)[0];
   const star = ps.slice().sort((a, b) => b.g - a.g)[0];
-  g.hist.push({ y: g.year, club: c.id, tier: t0, pos, t: t.t, ok: hit ? 1 : 0, up, down, title, cup: g.cup.winner === c.id, spent: me.spent, sold: me.sold });
+  g.hist.push({ y: g.year, club: c.id, tier: t0, pos, t: t.t, ok: hit ? 1 : 0, up, down, title, cup: g.cup.winner === c.id, spent: me.spent, sold: me.sold, ...cast(g) });
   g.rev = { y: g.year, tier: t0, pos, hit, well, up, down, title, cup: g.cup.winner === c.id, cupr: g.cup.mine.length ? g.cup.mine[g.cup.mine.length - 1] : null, side: !!side, st: me.side.t, tt: t.t, chips, lines, prize: me.bonus,
-    spent: me.spent, sold: me.sold, best: best && best.d > 0 ? best : null, star: star && star.g ? [star.i, star.g] : null, champs: res.champ, ups: res.up, downs: res.down, po: res.po[t0], cupw: g.cup.winner };
+    spent: me.spent, sold: me.sold, best: best && best.d > 0 ? best : null, star: star && star.g ? [star.i, star.g] : null, champs: res.champ, ups: res.up, downs: res.down, po: res.po[t0], cupw: g.cup.winner, mgr: award(g, t0) };
   if (me.conf < 24 && !up && !(hit && me.conf > 12)) { fire(g, hit ? 'You hit the target, but the owner had already made up their mind.' : `You were asked to ${t.t[0].toLowerCase() + t.t.slice(1)}. You finished ${ord(pos)}.`); return; }
   g.jobs = (well || (hit && me.conf > 72)) && me.rep > c.lvl && chance(g, 0.7) ? openJobs(g, true) : [];
 }
 export function nextSeason(g) {
   const me = g.me, myId = me.club, news = [];
   const hitLast = g.rev && g.rev.hit;
+  closeBooks(g);
   g.year++; g.stage = 0; g.rev = null; g.report = null; g.jobs = null; g.neg = {}; g.cards = [];
   me.prom = [];
   for (const id of Object.keys(g.P)) {                               // everyone gets a year older
     const p = g.P[id]; p.age++; p.y--; p.lg = p.g; p.la = p.ap; if (p.se && p.se.n > 4) p.lr = p.se.r / p.se.n; else delete p.lr; delete p.se; p.g = p.ap = p.st = p.rn = 0; p.inj = 0; p.k *= 0.35; p.loan = 0; p.hot = p.hype = p.moan = p.noRenew = 0; p.ls = 0; p.pub = p.pub * 0.6 + norm(g, 0, 1.6);
     p.nz = clamp(p.nz * 0.5 + norm(g, 0, 0.45), -1.6, 1.6); p.nq = clamp(p.nq * 0.7 + norm(g, 0, 0.35), -1.6, 1.6); delete p.won;
+    if (p.home) K.join(g, p, p.home, p.hw, Math.max(2, p.hy));             // borrowed players go home
     const old = p.age - (p.pos === 'GK' ? 3 : 0), c = g.C[p.c];
-    if (old >= 39 || (old >= 34 && chance(g, c && p.a > c.lvl - 3 ? 0.12 : 0.5))) { if (p.c === myId) news.push(`${p.n} retires.`); move(g, p, null); continue; }
+    if (old >= 39 || (old >= 34 && chance(g, c && p.a > c.lvl - 3 ? 0.12 : 0.5))) { if (p.c === myId) news.push(`${p.n} retires.`); keep(g, p); move(g, p, null); continue; }
     if (p.y > 0) continue;
-    if (p.c === myId) { news.push(`${p.n}’s contract is up. He leaves for nothing.`); if (p.a < club(g).lvl - 12) move(g, p, null); else K.join(g, p, '', p.w, 0); }
+    if (p.c === myId) { news.push(`${p.n}’s contract is up. He leaves for nothing.`); if (p.a < club(g).lvl - 12) { keep(g, p); move(g, p, null); } else K.join(g, p, '', p.w, 0); }
     else if (c) { if (p.a > c.lvl - 7 && chance(g, 0.82)) { p.y = rint(g, 2, 4); p.w = wageFor(p.a, p.age); } else K.join(g, p, '', p.w, 0); }
-    else if (chance(g, 0.45)) move(g, p, null);                         // unsigned for a year: moves abroad
+    else if (chance(g, 0.45)) { keep(g, p); move(g, p, null); }                         // unsigned for a year: moves abroad
   }
   for (const id in g.C) {                                            // clubs drift towards their natural size
     const c = g.C[id];
     if (c.tier) { c.B += norm(g, 0, 0.5); c.W += 0.4 * (clamp(c.B, TIER[c.tier] - 6, TIER[c.tier] + 10) - c.W) + norm(g, 0, 0.6); }
-    if (id !== myId) { refill(g, c); const m = g.M[c.m]; if (m && m.age++ > 68) { m.c = ''; c.m = makeManager(g, c.W, id).i; } }
+    if (id !== myId) { refill(g, c); const m = g.M[c.m]; if (m && m.age++ > 68) { m.c = ''; c.m = makeManager(g, c.W, id).i; g.M[c.m].at = g.year * 10; } }
   }
-  for (const m of Object.values(g.M)) { if (!m.c) { m.age++; m.idle = (m.idle || 0) + 1; if (m.age > 68 || m.idle > 4) delete g.M[m.i]; } else m.idle = 0; if (m.c && --m.yrs < 1) m.yrs = 2; }
+  for (const m of Object.values(g.M)) { if (!m.c) { m.age++; m.idle = (m.idle || 0) + 1; if (m.age > 68 || m.idle > 4) { keep(g, m); delete g.M[m.i]; } } else m.idle = 0; if (m.c && --m.yrs < 1) m.yrs = 2; }
   while (Object.values(g.M).filter(m => !m.c).length < 34) makeManager(g, 44 + rnd(g) * 38);
   let free = Object.values(g.P).filter(p => !p.c).length;
   for (; free < 45; free++) makePlayer(g, { pos: pick(g, Object.keys(NEED)), a: 42 + rnd(g) * 26, age: rint(g, 23, 33), y: 0 });

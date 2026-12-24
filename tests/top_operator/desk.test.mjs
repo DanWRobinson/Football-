@@ -7,7 +7,7 @@ import * as S from '../../top_operator/web/js/season.js';
 
 const REAL = new Set([...data.clubs, ...data.abroad].flatMap(c => c.sq.map(r => r[0])));
 // Cards allowed to be about a real player: ordinary football business only.
-const FOOTBALL = new Set(['want', 'bid', 'renew', 'bench', 'loan', 'hot']);
+const FOOTBALL = new Set(['want', 'bid', 'renew', 'bench', 'loan', 'hot', 'gem', 'auction', 'swap', 'kidbid', 'loanin', 'captain', 'wantaway']);
 
 function make(g, type) {                                             // put the game in a state where this card can appear
   const C = D.CARDS[type], stages = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -87,7 +87,7 @@ test('when the manager goes, everything else on the desk can still be read', () 
     if (!c) continue;
     const r = D.sackManager(g); D.push(g, r.next); D.tidy(g);
     for (const x of g.cards) assert.ok(D.look(g, x).t, type);
-    if (['want', 'quits', 'sackq', 'poach', 'mouth', 'row'].includes(type)) assert.ok(c.done, `${type} was about the old manager`);
+    if (['want', 'quits', 'sackq', 'poach', 'mouth', 'row', 'captain'].includes(type)) assert.ok(c.done, `${type} was about the old manager`);
     assert.equal(g.cards[0].type, 'hire');
   }
 });
@@ -96,7 +96,7 @@ test('when the manager goes, everything else on the desk can still be read', () 
 // allowed on cards about them are your own words, or an invented person talking.
 const YOURS = /My door’s open|had everything he asked for/;
 test('no made-up quote is ever put in the manager’s mouth', () => {
-  for (const type of ['hire', 'want', 'sackq', 'poach', 'quits', 'row', 'mouth', 'docu', 'legend', 'bench', 'friend', 'bid']) {
+  for (const type of ['hire', 'want', 'sackq', 'poach', 'quits', 'row', 'mouth', 'docu', 'legend', 'bench', 'friend', 'bid', 'auction', 'swap', 'loanin', 'captain', 'wantaway', 'napkin', 'meeting']) {
     for (let k = 0; k < 24; k++) {
       const g = start('norwich', 60 + k), c = make(g, type);
       if (!c) continue;

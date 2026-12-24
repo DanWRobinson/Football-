@@ -93,3 +93,14 @@ def test_performance_screen(page):
 def test_buying_a_player(page):
     out = play(page, "buy")
     assert out["squad"][1] == out["squad"][0] + 1 and "signs" in out["said"] and out["closed"]
+
+
+def test_managers_can_be_searched_compared_and_hired(page):
+    out = play(page, "managers")
+    assert out["mine"] == 0 and out["found"] >= 10               # you can't hire the man you already have
+    assert out["searched"][0] == out["searched"][1] == out["boss"]
+    assert out["said"].startswith(f"{out['boss']} is your manager. ") and "has gone" in out["said"]
+    assert out["hire"] == "You need a manager"                   # hiring from the search settles the card on your desk
+    assert "usually have about" in out["gauge"] and out["league"] >= 10
+    assert out["rows"] >= 1 and out["bosses"] >= 1
+    assert out["players"] == 10 and out["seasons"] >= 1 and out["kept"]

@@ -110,6 +110,24 @@ const KEY = 'top-operator:save';
     await hit(p, p.locator('.row').first()); await check(p, 'file'); out.file = await p.locator('#sheet dl').first().innerText();
     await p.reload(); await tab(p, 'squad'); await hit(p, '[data-a=show][data-v=form]'); out.again = await marks();
   }
+  if (SCENE === 'managers') {
+    const p = await open(); await start(p, 2, 'norwich'); await tab(p, 'club'); await hit(p, 'main [data-a=who]'); await check(p, 'his file'); out.mine = await p.locator('#sheet [data-a=swap], #sheet [data-a=hire]').count(); await p.click('#sheet .x');
+    await hit(p, '[data-a=page][data-v=history]'); await check(p, 'empty history'); await hit(p, '[data-a=page][data-v=club]');
+    await hit(p, 'main [data-a=bosses]'); await check(p, 'managers'); out.found = await p.locator('#found .row').count(); out.old = await p.locator('main p [data-a=who]').first().textContent();
+    for (const [a, v] of [['mby', 'rec'], ['mby', 'fit'], ['mstyle', '2'], ['mstyle', '2'], ['mtoggle', 'free'], ['mby', 'fee']]) { await hit(p, `[data-a=${a}][data-v="${v}"]`); await check(p, `managers ${a} ${v}`); }
+    const name = await p.locator('#found .row b').first().textContent(); await p.fill('#mq', name); out.searched = [name, await p.locator('#found .row b').first().textContent()];
+    await hit(p, p.locator('#found .row').first()); await check(p, 'a manager'); await hit(p, '#sheet [data-a=swap]'); await check(p, 'replace him'); await p.locator('#sheet [data-a=hire]').dblclick(); await p.clock.runFor(400);
+    out.said = await p.locator('#sheet .say.big').textContent(); await check(p, 'hired'); await p.click('#sheet .btn'); await tab(p, 'club'); out.boss = await p.locator('main section:nth-of-type(2) b').first().textContent();
+    await hit(p, '[data-a=ask][data-v=sack]'); await hit(p, '[data-a=sack]'); await hit(p, p.locator('.memo .peek').first()); await check(p, 'candidate'); await p.click('#sheet .x');
+    await hit(p, '.memo [data-a=bosses]'); await hit(p, p.locator('#found .row').first()); await hit(p, '#sheet [data-a=hire]'); await p.click('#sheet .btn'); await tab(p, 'desk'); out.hire = await p.locator('.memo.done h3').first().textContent();
+    for (let i = 0; i < 4; i++) { await answer(p, (k, c) => c - 1); await hit(p, '[data-a=advance]'); }
+    await tab(p, 'club'); await check(p, 'gauge'); out.gauge = await p.locator('.overs').innerText(); await tab(p, 'league'); await check(p, 'league'); out.league = await p.locator('.two-up').count();
+    await hit(p, p.locator('.two-up').first()); await check(p, 'their manager'); out.rows = await p.locator('#sheet tbody tr').count(); await p.click('#sheet .x');
+    await tab(p, 'club'); await hit(p, '[data-a=page][data-v=history]'); await check(p, 'history'); out.bosses = await p.locator('main tbody tr').count(); out.players = await p.locator('main .row').count();
+    for (const v of ['g', 'a', 'avg']) { await hit(p, `[data-a=pby][data-v=${v}]`); await check(p, `history by ${v}`); } await hit(p, '[data-a=pby][data-v=n]');
+    await hit(p, p.locator('main .row').first()); await check(p, 'player history'); out.seasons = await p.locator('#sheet tbody tr').count(); await p.click('#sheet .x');
+    await p.reload(); await tab(p, 'club'); await hit(p, '[data-a=page][data-v=history]'); out.kept = await p.locator('main .row').count() === out.players;
+  }
   if (SCENE === 'buy') {
     const p = await open(); await start(p, 1, 'arsenal'); await tab(p, 'squad');
     const n = async () => { await tab(p, 'squad'); return parseInt(await p.textContent('.date p'), 10); }, was = await n();

@@ -151,6 +151,13 @@ sack managers, spread fees over three seasons, and keep the owner happy. You nev
 - **Rivals:** `top_operator/web/js/rivals.js` lists the clubs that never deal with each other and those that rarely do.
 - **How the season is going:** Squad, then Performance. Points and goals against what the chances were worth, each part
   of the team ranked in the division, and a mark out of 10 for every player. Marks describe results; they don't affect them.
+- **Managers:** Market, then Managers, lists every manager in the game, in work or out. Each one's file says how many
+  points he has won against what a squad that good usually gets under an average manager. The same figure is on the Club,
+  League and Performance screens.
+- **History:** Club, then History. Your seasons, managers and players, including everyone who has left. Players and
+  managers at other clubs keep a season-by-season record too.
+- **What lands on your desk:** about 95 situations. Routine business is in `desk.js` and `deals.js`, the lighter stories in
+  `stories.js`. A story rests for about three seasons before it can come back, and a few have a second part.
 - **Where it lives:** the rules are plain JavaScript in `top_operator/web/js` with no screen code outside `ui.js` and
   `scene.js`. `top_operator/build.py` joins it all into one page.
 

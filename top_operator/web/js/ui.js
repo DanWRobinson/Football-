@@ -6,20 +6,23 @@ import * as K from './market.js';
 import * as D from './desk.js';
 import * as S from './season.js';
 import * as F from './form.js';
+import * as B from './bosses.js';
+import { now, career } from './record.js';
+import * as H from './people.js';
+import { esc, on, above, plural, views } from './bits.js';
 import { placeChart, placeAt, formBars } from './charts.js';
 import { store, load, wipe, setAside } from './save.js';
 import { scene, shirt, mix, ink, main as lead, readable, contrast } from './scene.js';
 
 const data = JSON.parse(document.getElementById('world').textContent);
 const $ = id => document.getElementById(id), app = $('app'), tabs = $('tabs'), dlg = $('sheet'), live = $('live');
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const on = (a, v = '') => `data-a="${a}" data-v="${esc(v)}"`;
 
 let g = null, note = '', unsaved = false, tab = 'desk', deaf = 0;
 let pick = { tier: 2, q: '', id: '' };                               // choosing a club
-let list = { by: 'pos', show: 'squad', rank: 'avg' }, view = { tier: 0 }, ask = '';   // squad order, league shown, question waiting for a yes
-let find = { pos: '', sort: 'now', come: true, can: true, suit: false, q: '', club: '', n: 25 };
-let file = null;                                                     // the open player's file: { id, step, ... }
+let list = { by: 'pos', show: 'squad', rank: 'avg', page: 'club' }, view = { tier: 0 }, ask = '';   // squad order, league shown, question waiting for a yes
+let find = { pos: '', sort: 'now', come: true, can: true, suit: false, q: '', club: '', n: 25, side: 'players' };
+let seek = { q: '', by: 'best', come: true, free: false, st: -1, n: 20 }, past = { by: 'n', n: 10 };   // the managers' market, and your history
+let file = null;                                                     // the open file: { id, step, ... }, with kind 'boss' for a manager and 'past' for someone long gone
 
 // ---- colours and small pieces ----
 function dress(c) {
@@ -139,7 +142,7 @@ function drawCard(c) {
   if (c.done) return `<article class="memo card done" id="c${c.id}" tabindex="-1">${from}<h3>${esc(v.t)}</h3>${c.pick ? `<p class="choice">${esc(c.pick)}</p>` : ''}<p>${esc(c.res)}</p>${chips(c.chips)}</article>`;
   const p = v.p && g.P[v.p];
   return `<article class="memo card" id="c${c.id}" data-open>${from}<h3>${esc(v.t)}</h3><p>${esc(v.b)}</p>${c.said ? `<p class="say big" role="status">${esc(c.said)}</p>` : ''}${p ? `<p class="small" style="margin-top:.4rem">${link(p)}</p>` : ''}
-<div class="opts">${v.o.map((o, i) => `<div class="opt"><button ${on('choose', `${c.id}:${i}`)} ${o.x ? 'disabled' : ''}><b>${esc(o.l)}</b><span>${esc(o.x || o.h)}</span></button>${o.p && g.P[o.p] ? `<button class="peek" ${on('file', o.p)} aria-label="Look at ${esc(g.P[o.p].n)}">${EYE}</button>` : ''}</div>`).join('')}</div></article>`;
+<div class="opts">${v.o.map((o, i) => `<div class="opt"><button ${on('choose', `${c.id}:${i}`)} ${o.x ? 'disabled' : ''}><b>${esc(o.l)}</b><span>${esc(o.x || o.h)}</span></button>${o.p && g.P[o.p] ? `<button class="peek" ${on('file', o.p)} aria-label="Look at ${esc(g.P[o.p].n)}">${EYE}</button>` : o.m && g.M[o.m] ? `<button class="peek" ${on('who', o.m)} aria-label="Look at ${esc(g.M[o.m].n)}">${EYE}</button>` : ''}</div>`).join('')}${c.type === 'hire' ? `<button class="btn alt" ${on('bosses')}>Look at every manager<small>Including the ones who already have a job</small></button>` : ''}</div></article>`;
 }
 
 // ---- the end of a season, and the end of a job ----
@@ -148,31 +151,31 @@ function drawReview() {
   const r = g.rev, me = g.me, c = club(), star = r.star && g.P[r.star[0]];
   const head = r.title ? 'Champions' : r.up ? 'Promoted' : r.down ? 'Relegated' : r.hit ? 'Job done' : r.pos <= me.tgt.pos + 2 ? 'Not quite' : 'A bad year';
   const po = (r.po || []).filter(m => m.a === c.id || m.b === c.id).map(m => { const o = m.a === c.id ? m.b : m.a, us = m.a === c.id; return `<li>Play-offs: ${m.w === c.id ? 'beat' : 'lost to'} ${esc(g.C[o].s)} ${us ? `${m.f}–${m.x}` : `${m.x}–${m.f}`}${m.pens ? ' on penalties' : ''}.</li>`; }).join('');
-  const t0 = r.tier, line = (a, b) => `<div class="line"><span>${a}</span><b>${b}</b></div>`, nm = l => l.map(i => esc(g.C[i].s)).join(', ');
+  const t0 = r.tier, line = (a, b) => `<div class="line"><span>${a}</span><b>${b}</b></div>`, nm = l => l.map(i => esc(g.C[i].s)).join(', '), b = r.mgr;
   return `${windowOf()}<div class="moment"><p class="num">${ord(r.pos)}</p><h1 tabindex="-1">${head}</h1><p class="soft">${esc(c.n)}, ${DIV[t0]}, ${S.label(r.y)}</p></div>
 <div class="verdict"><p>${r.hit ? TICK : CROSS}<span>${r.tt}</span></p><p>${r.side ? TICK : CROSS}<span>${r.st}</span></p></div>${chips(r.chips)}
 ${r.cup ? '<p class="note"><b>You won the FA Cup.</b></p>' : ''}${r.lines.map(x => `<p class="say">${esc(x)}</p>`).join('')}${po ? `<ul class="why">${po}</ul>` : ''}
 <section><h2>Your year</h2><div class="card">${line('Spent', money(r.spent))}${line('Sold', money(r.sold))}${r.best ? line('Best sale', `${esc(r.best.n)}, ${money(r.best.d)} profit`) : ''}${star ? line('Top scorer', `${esc(star.n)}, ${r.star[1]}`) : ''}${F.best(g) ? line('Best player', `${esc(F.best(g).p.n)}, averaging ${F.best(g).avg.toFixed(1)}`) : ''}${r.cupr ? line('FA Cup', r.cup ? 'Winners' : `Out in the ${CUPR[r.cupr.r].toLowerCase()}`) : ''}${line('Extra for next season', money(r.prize))}</div></section>
 ${drawReport()}
-<section><h2>Elsewhere</h2><div class="card">${line('League champions', esc(g.C[r.champs[1]].s))}${line('FA Cup', esc(g.C[r.cupw].s))}${t0 > 1 ? line(`Up from the ${DIV[t0]}`, nm(r.ups[t0])) : line('Up from the Championship', nm(r.ups[2]))}${r.downs[t0].length ? line(`Down from the ${DIV[t0]}`, nm(r.downs[t0])) : ''}</div></section>
+<section><h2>Elsewhere</h2><div class="card">${line('League champions', esc(g.C[r.champs[1]].s))}${line('FA Cup', esc(g.C[r.cupw].s))}${b ? line('Manager of the season', `${H.who(b[0], b[1])}<br><span class="small soft">${b[2] === c.id ? 'Yours' : esc(g.C[b[2]].s)}, ${above(b[3])}</span>`) : ''}${t0 > 1 ? line(`Up from the ${DIV[t0]}`, nm(r.ups[t0])) : line('Up from the Championship', nm(r.ups[2]))}${r.downs[t0].length ? line(`Down from the ${DIV[t0]}`, nm(r.downs[t0])) : ''}</div></section>
 ${g.jobs && g.jobs.length ? `<section><h2>${g.jobs.length > 1 ? 'Bigger clubs have called' : 'A bigger club has called'}</h2><div class="stack">${jobs(g.jobs, 'Join')}</div></section>` : ''}
 <div class="go"><button class="btn" ${on('next')}>${g.jobs && g.jobs.length ? `Stay at ${esc(c.s)}` : `On to ${S.label(g.year + 1)}`}</button></div>`;
 }
 function drawSacked() {
   const s = g.sacked, l = g.hist.filter(h => h.club === s.club).slice(-6), r = g.rev;
   return `${windowOf(20)}<div class="moment"><h1 tabindex="-1">You’ve been sacked</h1><p class="lede">${esc(s.reason)}</p></div>${r ? chips(r.chips) : ''}
-<section><h2>Your time at ${esc(s.n)}</h2><div class="card">${l.map(histLine).join('') || '<p>It didn’t last a season.</p>'}</div></section>
+<section><h2>Your time at ${esc(s.n)}</h2><div class="card">${l.map(h => H.season(g, h)).join('') || '<p>It didn’t last a season.</p>'}</div></section>
 <section><h2>Who’d have you now</h2><p class="soft" style="margin:-.3rem 0 .7rem">Three clubs rang back.</p><div class="stack">${jobs(g.jobs, 'Join')}</div></section>`;
 }
-const histLine = h => `<div class="line"><span>${S.label(h.y)}<br><span class="small soft">${esc(g.C[h.club].s)}, ${DIV[h.tier]}</span></span><b>${ord(h.pos)}${h.title ? ', champions' : h.up ? ', promoted' : h.down ? ', relegated' : ''}${h.cup ? ', FA Cup' : ''}<br><span class="small ${h.ok ? 'good' : 'bad'}">${h.sack ? 'Sacked' : h.ok ? 'Target met' : 'Target missed'}</span></b></div>`;
 
 // ---- squad ----
 function tags(p) {
   const m = K.boss(g), t = [];
   if (p.inj) t.push(['Injured', 'bad']);
   if (p.loan) t.push(['On loan', 'soft']);
+  if (p.home) t.push([`Borrowed from ${esc(g.C[p.home].s)}`, 'soft']);
   if (p.m < 35 && p.age > 18) t.push(['Unhappy', 'bad']);
-  if (p.y === 1) t.push(['Last year', 'warn']);
+  if (p.y === 1 && !p.home) t.push(['Last year', 'warn']);
   if (m && fit(p, m) === 0) t.push(['Poor fit', 'warn']);
   return t.map(([a, b]) => `<em class="${b}">${a}</em>`).join(', ');
 }
@@ -200,14 +203,14 @@ function drawForm() {
   return `<ul class="why" style="margin-top:.9rem">${F.verdict(g).map(t => `<li>${esc(t)}</li>`).join('') || '<li>It’s too early to say much.</li>'}</ul>
 <section><h2>League place</h2><div class="card"><p id="placeat" class="small soft">${s.n > 1 ? 'Touch the line to see any game.' : 'After the first game.'}</p>${placeChart({ run: s.run, r0: s.r0, games: tot, clubs: n, target: g.me.tgt.pos, marks, ord })}
 <table class="owed months"><thead><tr><th scope="col">Up to</th><th scope="col">Played</th><th scope="col">Points</th><th scope="col">Goals</th><th scope="col">Place</th></tr></thead><tbody>${s.st.map(x => `<tr><th scope="row">${K.STAGES[x.k].k === 'end' ? 'Final day' : K.STAGES[x.k].d}</th><td>${x.n}</td><td>${x.pts}</td><td>${x.f}–${x.x}</td><td>${ord(x.pos)}</td></tr>`).join('')}</tbody></table></div></section>
-<section><h2>The team</h2><div class="card">${line('Points', s.pts, `A squad this good should have about ${one(s.xp)}`)}${line('Goals scored', s.f, `${nth(G.more + 1, n, 'most', 'fewest')}${all}. Chances were worth ${one(s.xf)}`)}${line('Goals conceded', s.x, `${nth(G.tighter + 1, n, 'fewest', 'most')}${all}. Chances were worth ${one(s.xx)}`)}${line('At home', rec(s.home))}${line('Away', rec(s.away))}</div></section>
+<section><h2>The team</h2><div class="card">${line('Points', s.pts, `A squad like yours would usually have about ${one(s.xp)}`)}${line('Goals scored', s.f, `${nth(G.more + 1, n, 'most', 'fewest')}${all}. Chances were worth ${one(s.xf)}`)}${line('Goals conceded', s.x, `${nth(G.tighter + 1, n, 'fewest', 'most')}${all}. Chances were worth ${one(s.xx)}`)}${line('At home', rec(s.home))}${line('Away', rec(s.away))}</div></section>
 <section><h2>Strongest and weakest</h2><div class="card"><p class="small soft">How good each part of the team is against the other ${n - 1} clubs, and its average rating this season.</p>${F.units(g).map(u => `<div class="unit"><p><span>${u.n}</span><b>${ord(u.rank)} of ${u.of}</b></p><div class="meter ac"><i style="width:${Math.max(4, Math.round((u.of - u.rank + 1) / u.of * 100))}%"></i></div><span class="small soft">${u.avg ? `Averaging ${u.avg.toFixed(1)}` : 'Nobody has started'}</span></div>`).join('')}</div></section>
 <section><h2>The players</h2><p class="small soft" style="margin:-.3rem 0 .6rem">Marks out of 10, averaged over the games each man started. The bars show each part of the season, latest last.</p>
 <div class="seg" role="group" aria-label="Order by" style="margin-bottom:.5rem">${Object.entries(RANK).map(([k, t]) => `<button ${on('rank', k)} aria-pressed="${by === k}">${t}</button>`).join('')}</div><ul class="list">${on_.map(rowForm).join('')}</ul>
 ${off.length ? `<p class="small soft" style="margin-top:.7rem">Not started${s.r0 ? ` since ${F.from(g)}` : ''}: ${off.map(x => link(x.p)).join(', ')}.</p>` : ''}</section>`;
 }
 function drawSquad() {
-  const show = list.show, tog = `<div class="two views" role="group" aria-label="Show"><button ${on('show', 'squad')} aria-pressed="${show === 'squad'}">Players</button><button ${on('show', 'form')} aria-pressed="${show === 'form'}">Performance</button></div>`;
+  const show = list.show, tog = views('show', [['squad', 'Players'], ['form', 'Performance']], show);
   if (show === 'form') return `<div class="date"><h1 tabindex="-1">Squad</h1><p>${g.me.sea ? g.me.sea.n : 0} played${F.from(g) ? ` since ${F.from(g)}` : ''}</p></div>${tog}${drawForm()}`;
   const ps = K.mine(g), m = K.boss(g), xi = new Set(pickXI(ps, m, club().lvl).xi.map(x => x[0].i)), by = list.by;
   const sorts = { pos: 'Position', best: 'Best', young: 'Youngest', end: 'Contract', wage: 'Wage' };
@@ -251,10 +254,13 @@ function results() {
 function drawMarket() {
   const me = g.me, shut = !K.isOpen(g), m = K.boss(g), nd = m ? D.needs(g).slice(0, 2).map(x => POSN[x.pos].toLowerCase()) : [], tog = (k, n) => `<button ${on('toggle', k)} aria-pressed="${find[k]}">${n}</button>`;
   const from = find.club === 'free' ? 'Free agents' : find.club ? g.C[find.club].s : '';
-  return `<div class="date"><h1 tabindex="-1">Market</h1><p>${shut ? 'Window shut' : K.lastDay(g) ? 'Shuts tonight' : 'Window open'}</p></div>
+  const top = `<div class="date"><h1 tabindex="-1">Market</h1><p>${shut ? 'Window shut' : K.lastDay(g) ? 'Shuts tonight' : 'Window open'}</p></div>${views('side', [['players', 'Players'], ['bosses', 'Managers']], find.side)}`;
+  if (find.side === 'bosses') return top + H.bossMarket(g, seek);
+  const his = find.club && g.C[find.club] && g.M[g.C[find.club].m];
+  return `${top}
 <p style="margin:.4rem 0 .8rem">${shut ? `You can’t buy or sell until ${g.stage < 5 ? '2 January' : 'the summer'}, but you can still scout.` : `You have ${money(me.kitty)} now, and fees can be spread over three seasons.`} ${me.rep_ ? `Your scouts can file ${me.rep_} more report${me.rep_ > 1 ? 's' : ''} this month.` : 'Your scouts are fully booked this month.'}${nd.length ? ` ${esc(surname(m.n))} most wants a ${nd.join(' or a ')}.` : ''}</p>
 <div class="filters"><div><label class="sr" for="fq">Find a player by name</label><input id="fq" class="field" type="search" placeholder="Find a player" value="${esc(find.q)}" autocomplete="off"></div>
-${from ? `<p><b>${esc(from)}</b> <button class="lnk" ${on('from', '')}>Show everyone</button></p>` : ''}
+${from ? `<p><b>${esc(from)}</b> <button class="lnk" ${on('from', '')}>Show everyone</button>${his ? `<br><span class="small">Manager: ${H.who(his.i, his.n)}${now(g, his).n > 3 ? `, ${above(now(g, his).d)}` : ''}</span>` : ''}</p>` : ''}
 <div class="seg" role="group" aria-label="Position"><button ${on('pos', '')} aria-pressed="${!find.pos}">All</button>${POS.map(k => `<button ${on('pos', k)} aria-pressed="${find.pos === k}" aria-label="${POSN[k]}s">${k}</button>`).join('')}</div>
 <div class="seg" role="group" aria-label="Order by">${[['now', 'Best now'], ['later', 'Best later'], ['cheap', 'Cheapest']].map(([k, n]) => `<button ${on('sort', k)} aria-pressed="${find.sort === k}">${n}</button>`).join('')}</div>
 <div class="seg" role="group" aria-label="Only show">${tog('can', 'In budget')}${tog('come', 'Would come')}${tog('suit', 'Suits manager')}<button ${on('from', find.club === 'free' ? '' : 'free')} aria-pressed="${find.club === 'free'}">Free agents</button></div></div>
@@ -272,29 +278,36 @@ function drawLeague() {
 <div class="seg" style="margin-top:.7rem;margin-bottom:.6rem">${[1, 2, 3, 4, 5].map(x => `<button ${on('div', x)} aria-pressed="${x === t}">${DIV[x]}</button>`).join('')}</div>
 <div class="list"><table class="tbl"><thead><tr><th scope="col"><span class="sr">Position</span></th><th scope="col">Club</th><th scope="col">P</th><th scope="col" class="wide">W</th><th scope="col" class="wide">D</th><th scope="col" class="wide">L</th><th scope="col">GD</th><th scope="col">Pts</th></tr></thead><tbody>
 ${T.map((x, i) => { const z = zone[i + 1], c = g.C[x.id], gd = x.gd; return `${z && z.trim() ? `<tr class="zone"><td colspan="8">${z}</td></tr>` : ''}<tr class="${x.id === g.me.club ? 'me' : ''} ${z === ' ' ? 'cut' : ''}"><td>${i + 1}</td><td><button class="who" ${on('visit', x.id)}>${shirt(c.c, 24)}<span>${esc(c.s)}</span></button></td><td>${x.r[0]}</td><td class="wide">${x.r[1]}</td><td class="wide">${x.r[2]}</td><td class="wide">${x.r[3]}</td><td>${gd > 0 ? '+' : gd < 0 ? '−' : ''}${Math.abs(gd)}</td><td>${x.pts}</td></tr>`; }).join('')}</tbody></table></div>
-<p class="small soft" style="margin-top:.6rem">Tap a club to see its players.</p>
-<section><h2>FA Cup</h2><div class="card">${cup || `<p class="soft">${club().tier <= 2 ? 'You enter in the third round, in January.' : 'The first round is in November.'}</p>`}</div></section>${top.length ? `<section><h2>Top scorers</h2><div class="card">${top.map(p => `<div class="line"><span>${link(p)}<br><span class="small soft">${esc(place(p))}</span></span><b>${p.g}</b></div>`).join('')}</div></section>` : ''}`;
+<p class="small soft" style="margin-top:.6rem">Tap a club to see its players and manager.</p>
+<section><h2>FA Cup</h2><div class="card">${cup || `<p class="soft">${club().tier <= 2 ? 'You enter in the third round, in January.' : 'The first round is in November.'}</p>`}</div></section>${top.length ? `<section><h2>Top scorers</h2><div class="card">${top.map(p => `<div class="line"><span>${link(p)}<br><span class="small soft">${esc(place(p))}</span></span><b>${p.g}</b></div>`).join('')}</div></section>` : ''}${H.against(g, t)}`;
 }
 
 // ---- club ----
 function drawClub() {
   const me = g.me, c = club(), o = OWNERS[me.own], m = K.boss(g), moved = (l, n) => l.length ? l.map(x => `<div class="line"><span>${g.P[x[0]] ? link(g.P[x[0]]) : esc(x[1])}</span><b>${x[2] ? money(x[2]) : 'Free'}</b></div>`).join('') : `<p class="soft">${n}</p>`;
   const busy = !!(g.rev || g.sacked), pips = n => `<span class="pips" role="img" aria-label="Level ${n} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
-  return `<div class="date"><h1 tabindex="-1">${esc(c.n)}</h1><p>${kit(c.id, 40)}</p></div>
+  const top = `<div class="date"><h1 tabindex="-1">${esc(c.n)}</h1><p>${kit(c.id, 40)}</p></div>${views('page', [['club', 'Club'], ['history', 'History']], list.page)}`;
+  if (list.page === 'history') return top + H.drawHistory(g, past);
+  return `${top}
 <section><h2>The owner</h2><div class="card"><p><b>${esc(me.oname)}</b>, ${o.n.toLowerCase()}. ${o.d}</p><div class="line" style="margin-top:.5rem"><span>Target</span><b>${me.tgt.t}</b></div><div class="line"><span>Also</span><b>${me.side.t}</b></div>${me.cut < 1 ? `<div class="line"><span>Share of every sale the owner keeps</span><b>${Math.round((1 - me.cut) * 100)}%</b></div>` : ''}</div></section>
-<section><h2>The manager</h2><div class="card">${m ? `<p><b>${esc(m.n)}</b>, ${m.age}. ${D.quality(g, m)}.</p><div class="line" style="margin-top:.5rem"><span>Style</span><b>${STYLE[m.st].n}, ${FORM[m.f].n}</b></div><div class="line"><span>Wants</span><b>${STYLE[m.st].t.map(i => TRAIT[i]).join(', ')}</b></div><div class="line"><span>Young players</span><b>${m.y > 0.65 ? 'Trusts them' : m.y < 0.3 ? 'Prefers experience' : 'Picks them if they’re ready'}</b></div>
-<div class="btns">${ask === 'sack' ? `<p class="say big">Sack him? It costs ${money(D.severance(g, m))} and you’ll need to hire someone today.</p><div class="pair"><button class="btn danger" ${on('sack')}>Sack him</button><button class="btn alt" ${on('ask', '')}>Keep him</button></div>` : `<button class="btn alt" ${on('ask', 'sack')} ${busy || g.cards.some(x => !x.done && ['hire', 'poach', 'quits', 'sackq'].includes(x.type)) ? 'disabled' : ''}>Sack him<small>${busy ? 'Finish the season first.' : g.cards.some(x => !x.done && ['poach', 'quits', 'sackq'].includes(x.type)) ? 'His future is already on your desk.' : `Costs ${money(D.severance(g, m))}`}</small></button>`}</div>` : '<p>Nobody. The candidates are on your desk.</p>'}</div></section>
+<section><h2>The manager</h2><div class="card">${m ? `<p><b>${esc(m.n)}</b>, ${m.age}. ${D.quality(g, m)}.</p><div style="margin:.5rem 0">${H.aboutBoss(m)}</div>${H.gaugeOf(g, m)}<p class="links"><button class="lnk" ${on('who', m.i)}>His record</button><button class="lnk" ${on('bosses')}>Look at other managers</button></p>
+<div class="btns">${ask === 'sack' ? `<p class="say big">Sack him? It costs ${money(D.severance(g, m))} and you’ll need to hire someone today.</p><div class="pair"><button class="btn danger" ${on('sack')}>Sack him</button><button class="btn alt" ${on('ask', '')}>Keep him</button></div>` : `<button class="btn alt" ${on('ask', 'sack')} ${busy || g.cards.some(x => !x.done && ['hire', 'poach', 'quits', 'sackq'].includes(x.type)) ? 'disabled' : ''}>Sack him<small>${busy ? 'Finish the season first.' : g.cards.some(x => !x.done && ['poach', 'quits', 'sackq'].includes(x.type)) ? 'His future is already on your desk.' : `Costs ${money(D.severance(g, m))}`}</small></button>`}</div>` : `<p>Nobody. Some candidates are on your desk.</p><p class="links"><button class="lnk" ${on('bosses')}>Look at every manager</button></p>`}</div></section>
 <section><h2>The money</h2><div class="card"><div class="line"><span>Kitty</span><b class="${me.kitty < 0 ? 'bad' : ''}">${money(me.kitty)}</b></div><div class="line"><span>Wages</span><b>${wage(K.bill(g))} of ${wage(me.cap)}</b></div><div class="line"><span>Usual budget</span><b>${money(me.grant0)} a season</b></div><table class="owed"><thead><tr><th scope="col">Fees on instalments</th>${[1, 2].map(i => `<th scope="col">${S.label(g.year + i)}</th>`).join('')}</tr></thead><tbody><tr><th scope="row">You still owe</th>${me.owe.map(x => `<td>${money(x)}</td>`).join('')}</tr><tr><th scope="row">You’re still owed</th>${me.due.map(x => `<td>${money(x)}</td>`).join('')}</tr></tbody></table></div></section>
 <section><h2>Departments</h2><div class="card" style="padding-block:.2rem">${Object.entries(S.DEPT).map(([k, [n, d]]) => `<div class="dept"><div><b>${n}</b> ${pips(me.dept[k])}<br><span class="small soft">${d}</span></div><button class="btn alt" ${on('improve', k)} aria-label="Improve ${n.toLowerCase()} for ${money(S.deptCost(g, k))}" ${busy || me.dept[k] >= 5 || me.up[k] || S.deptCost(g, k) > me.kitty ? 'disabled' : ''}>${me.dept[k] >= 5 ? 'Top level' : me.up[k] ? 'Improved' : money(S.deptCost(g, k))}</button></div>`).join('')}</div></section>
 <section><h2>This season’s deals</h2><div class="card"><h3>In</h3>${moved(me.in, 'Nobody yet.')}<h3 style="margin-top:1rem">Out</h3>${moved(me.out, 'Nobody yet.')}</div></section>
-${g.hist.length ? `<section><h2>Your career</h2><div class="card">${g.hist.slice().reverse().map(histLine).join('')}</div></section>` : ''}
 <section><h2>News</h2><div class="card">${g.news.slice(0, 14).map(x => `<div class="line"><span>${esc(x.t)}</span><span class="small soft" style="white-space:nowrap">${x.d === 'End of season' ? 'Season’s end' : x.d}</span></div>`).join('')}</div></section>
 <section>${ask === 'new' ? `<p class="say big">Start again? This career will be gone for good.</p><div class="pair" style="margin-top:.6rem"><button class="btn danger" ${on('restart')}>Start again</button><button class="btn alt" ${on('ask', '')}>Carry on</button></div>` : `<button class="btn alt" ${on('ask', 'new')}>Start a new career</button>`}
 <p class="small soft" style="margin-top:1rem">Clubs, players and managers are real to begin with. Owners, staff, wages, contracts, playing styles and everything that happens here are invented.</p></section>`;
 }
 
 // ---- a player's file ----
-function openFile(id) { const n = g.neg[id]; file = { id, step: 'look', y: g.P[id].age > 30 ? 2 : 4, up: false, off: n && n.w ? 0.9 : 1, msg: '', chips: null }; drawFile(); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+const show_ = () => { drawFile(); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
+function openWho(id) {                                              // anyone at all: a player, a manager, or someone who has left the game
+  if (g.P[id]) return openFile(id);
+  const kind = g.M[id] ? 'boss' : g.past && g.past[id] ? 'past' : ''; if (!kind) return;
+  file = { id, kind, step: 'look', msg: '', chips: null }; show_();
+}
+function openFile(id) { const n = g.neg[id]; file = { id, step: 'look', y: g.P[id].age > 30 ? 2 : 4, up: false, off: n && n.w ? 0.9 : 1, msg: '', chips: null }; show_(); }
 const terms = p => Math.round(K.wants(g, p, file.y) * file.off * 100) / 100;
 function feeLines(p) {
   const f = file, me = g.me, s = K.split(f.fee, f.up), why = K.afford(g, f.fee, f.up);
@@ -304,8 +317,11 @@ function seasonFacts(p) {
   const s = p.se, back = ['GK', 'CB', 'FB'].includes(p.pos), f = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
   return `${f('Average mark', `<span class="mark">${F.avg(p).toFixed(1)} ${formOf({ fm: s.fm })}</span>`)}${f('Starts', `${s.n} of ${g.me.sea.n}`)}${f('Goals and assists', `${s.g} and ${s.a}`)}${back ? f('Clean sheets', s.cs) : ''}`;
 }
+const sheet = (club, name, under, body) => { dlg.innerHTML = `<div class="top">${kit(g.C[club] ? club : '', 40)}<div><h2 id="sheet-title" tabindex="-1">${esc(name)}</h2><p class="small soft">${under}</p></div><button class="x" ${on('close')} aria-label="Close">${X}</button></div>${body}`; };
 function drawFile() {
   const p = g.P[file.id], f = file;
+  if (f.kind === 'boss') { const m = g.M[f.id]; if (!m) return dlg.close(); return sheet(m.c, m.n, `${m.age}, manager. ${m.c ? esc(g.C[m.c].s) : 'Out of work'}`, H.bossFile(g, f, f.msg ? `<p class="say big" role="status">${esc(f.msg)}</p>${chips(f.chips)}` : '')); }
+  if (f.kind === 'past') { const x = g.past[f.id]; return sheet('', x.n, H.pastTitle(x), H.pastFile(g, x)); }
   if (!p) return dlg.close();
   const m = K.boss(g), v = K.view(g, p), own = my(p), shut = !K.isOpen(g), nat = p.nat === 'ENG' ? '' : `, ${p.nat}`, up = p.age <= 24 && v.phi > v.hi + 1;
   const opin = own ? null : K.opinion(g, p), kn = own ? 2 : K.keen(g, p), [a, b] = own ? [0, 0] : K.guide(g, p), msg = f.msg ? `<p class="say big" role="status">${esc(f.msg)}</p>${chips(f.chips)}` : '';
@@ -333,14 +349,14 @@ ${over && !bad ? '<p class="warn say">This breaks the wage cap. The owner won’
   } else if (f.step === 'done') {
     body = `<div class="card">${msg}<div class="btns"><button class="btn" ${on('close')}>Done</button></div></div>`;
   } else {
-    const busy = g.rev || g.sacked;
-    const acts = busy ? '' : own ? `<button class="btn" ${on('go', 'offers')} ${shut || p.loan || p.new === g.year ? 'disabled' : ''}>Find a buyer${shut ? '<small>The window is shut</small>' : p.new === g.year ? '<small>He only joined this season</small>' : p.loan ? '<small>He’s out on loan</small>' : ''}</button><div class="pair"><button class="btn alt" ${on('go', 'renew')} ${p.y > 2 || p.noRenew || p.loan || p.sg === g.year ? 'disabled' : ''}>New contract${p.sg === g.year ? '<small>Signed one this season</small>' : p.y > 2 ? `<small>He has ${p.y} years left</small>` : p.noRenew ? '<small>Talks have broken down</small>' : ''}</button><button class="btn alt" ${on('go', 'release')}>Release him</button></div>`
+    const busy = g.rev || g.sacked, seen = career(g, p);
+    const acts = busy ? '' : own ? `<button class="btn" ${on('go', 'offers')} ${shut || p.loan || p.home || p.new === g.year ? 'disabled' : ''}>Find a buyer${p.home ? `<small>He’s on loan from ${esc(g.C[p.home].s)}</small>` : shut ? '<small>The window is shut</small>' : p.new === g.year ? '<small>He only joined this season</small>' : p.loan ? '<small>He’s out on loan</small>' : ''}</button><div class="pair"><button class="btn alt" ${on('go', 'renew')} ${p.y > 2 || p.noRenew || p.loan || p.home || p.sg === g.year ? 'disabled' : ''}>New contract${p.home ? '' : p.sg === g.year ? '<small>Signed one this season</small>' : p.y > 2 ? `<small>He has ${p.y} years left</small>` : p.noRenew ? '<small>Talks have broken down</small>' : ''}</button><button class="btn alt" ${on('go', 'release')} ${p.home ? 'disabled' : ''}>Release him</button></div>`
       : `${kn && !shut ? `<button class="btn" ${on('go', p.c ? 'bid' : 'terms')}>${p.c ? 'Make a bid' : 'Offer him a contract'}</button>` : `<button class="btn" disabled>${shut ? 'The window is shut' : K.feudWith(g, p) === 2 ? `${esc(g.C[p.c].s)} won’t sell to you` : 'He won’t come here'}</button>`}${p.k >= 0.6 ? '' : `<button class="btn alt" ${on('scout')} ${g.me.rep_ ? '' : 'disabled'}>Send a scout<small>${g.me.rep_ ? `${g.me.rep_} report${g.me.rep_ > 1 ? 's' : ''} left this month` : 'No reports left this month'}</small></button>`}`;
     body = `<div class="card">${bar(p, 1)}<p><b>${rangeText(v, up)}.</b> Your team averages ${Math.round(lvl)}.</p><div class="chips">${p.t.map(i => `<span class="chip ${m && p.pos !== 'GK' && STYLE[m.st].t.includes(i) ? 'up' : ''}">${TRAIT[i]}</span>`).join('')}</div>
 ${own && F.note(g, p) ? `<p class="say">${esc(F.note(g, p))}</p>` : ''}${own ? (m && p.pos !== 'GK' ? `<p class="say">${['He isn’t your manager’s kind of player.', 'He suits your manager well enough.', 'He’s just what your manager wants.'][fit(p, m)]}</p>` : '') : `<p class="say">${esc(opin.t)}</p>`}${msg}</div>
-<div class="card"><dl class="facts">${own ? `<div><dt>Worth</dt><dd>${money(nice(value(p)))}</dd></div><div><dt>Mood</dt><dd>${WORD['Dressing room'][p.m < 20 ? 0 : p.m < 38 ? 1 : p.m < 58 ? 2 : p.m < 80 ? 3 : 4].replace('In revolt', 'Wants out')}</dd></div>` : `<div><dt>Likely fee</dt><dd>${p.c ? `${money(a)} to ${money(b)}` : 'Free'}</dd></div><div><dt>Interest</dt><dd>${K.feudWith(g, p) === 2 ? 'Won’t join a rival' : K.KEEN[kn]}</dd></div>`}<div><dt>Wage</dt><dd>${wage(own || !p.c ? (own ? p.w : terms(p)) : p.w)}</dd></div><div><dt>Contract</dt><dd>${p.c ? `Until ${until(p)}` : 'None'}</dd></div>${own && p.se ? seasonFacts(p) : `<div><dt>This season</dt><dd>${p.ap || 0} games, ${p.g || 0} goal${p.g === 1 ? '' : 's'}</dd></div>`}${p.la !== undefined ? `<div><dt>Last season</dt><dd>${p.la || 0} games, ${p.lg || 0} goal${p.lg === 1 ? '' : 's'}${own && p.lr ? `, averaging ${p.lr.toFixed(1)}` : ''}</dd></div>` : p.paid ? `<div><dt>You paid</dt><dd>${money(p.paid)}</dd></div>` : ''}</dl></div><div class="btns">${acts}</div>`;
+<div class="card"><dl class="facts">${own ? `<div><dt>Worth</dt><dd>${money(nice(value(p)))}</dd></div><div><dt>Mood</dt><dd>${WORD['Dressing room'][p.m < 20 ? 0 : p.m < 38 ? 1 : p.m < 58 ? 2 : p.m < 80 ? 3 : 4].replace('In revolt', 'Wants out')}</dd></div>` : `<div><dt>Likely fee</dt><dd>${p.c ? `${money(a)} to ${money(b)}` : 'Free'}</dd></div><div><dt>Interest</dt><dd>${K.feudWith(g, p) === 2 ? 'Won’t join a rival' : K.KEEN[kn]}</dd></div>`}<div><dt>Wage</dt><dd>${wage(own || !p.c ? (own ? p.w : terms(p)) : p.w)}</dd></div><div><dt>Contract</dt><dd>${p.home ? 'On loan until the summer' : p.c ? `Until ${until(p)}` : 'None'}</dd></div>${own && p.se ? seasonFacts(p) : `<div><dt>This season</dt><dd>${p.ap || 0} games, ${p.g || 0} goal${p.g === 1 ? '' : 's'}</dd></div>`}${p.la !== undefined && !seen.some(x => x.y === g.year - 1) ? `<div><dt>Last season</dt><dd>${p.la || 0} games, ${p.lg || 0} goal${p.lg === 1 ? '' : 's'}${own && p.lr ? `, averaging ${p.lr.toFixed(1)}` : ''}</dd></div>` : p.paid ? `<div><dt>You paid</dt><dd>${money(p.paid)}</dd></div>` : ''}</dl></div>${H.seasons(g, p)}<div class="btns">${acts}</div>`;
   }
-  dlg.innerHTML = `<div class="top">${g.C[p.c] ? kit(p.c, 40) : kit('', 40)}<div><h2 id="sheet-title" tabindex="-1">${esc(p.n)}</h2><p class="small soft">${p.age}, ${POSN[p.pos].toLowerCase()}${nat}. ${esc(place(p))}</p></div><button class="x" ${on('close')} aria-label="Close">${X}</button></div>${body}`;
+  sheet(p.c, p.n, `${p.age}, ${POSN[p.pos].toLowerCase()}${nat}. ${esc(place(p))}`, body);
 }
 
 // ---- drawing and saving ----
@@ -388,9 +404,13 @@ const DO = {
   advance() { if (S.advance(g)) { view.tier = 0; find.n = 25; save(); draw(true); } },
   next() { S.nextSeason(g); view.tier = 0; save(); draw(true); },
   job(v) { S.takeJob(g, v); view.tier = 0; find.club = ''; tab = 'desk'; save(); draw(true); },
-  order(v) { list.by = v; draw(); }, rank(v) { list.rank = v; draw(); }, show(v) { list.show = v; draw(); }, perf() { list.show = 'form'; tab = 'squad'; draw(true); }, pos(v) { find.pos = v; find.n = 25; draw(); }, sort(v) { find.sort = v; find.n = 25; draw(); }, toggle(v) { find[v] = !find[v]; find.n = 25; draw(); }, more() { find.n += 25; draw(); },
+  order(v) { list.by = v; draw(); }, rank(v) { list.rank = v; draw(); }, show(v) { list.show = v; draw(); }, perf() { list.show = 'form'; tab = 'squad'; draw(true); }, pos(v) { find.pos = v; find.n = 25; draw(); }, sort(v) { find.sort = v; find.n = 25; draw(); }, toggle(v) { find[v] = !find[v]; find.n = 25; draw(); }, more() { find.n += 25; seek.n += 20; draw(); },
+  side(v) { find.side = v; draw(); }, page(v) { list.page = v; draw(); }, pby(v) { past.by = v; past.n = 10; draw(); }, pmore() { past.n += 20; draw(); },
+  mby(v) { seek.by = v; seek.n = 20; draw(); }, mtoggle(v) { seek[v] = !seek[v]; seek.n = 20; draw(); }, mstyle(v) { seek.st = seek.st === +v ? -1 : +v; seek.n = 20; draw(); },
+  bosses() { seek.q = ''; seek.n = 20; find.side = 'bosses'; tab = 'market'; draw(true); }, who(v) { openWho(v); }, swap() { file.step = 'swap'; file.msg = ''; drawFile(); dlg.scrollTop = 0; },
+  hire() { finish(B.take(g, file.id)); dlg.scrollTop = 0; live.textContent = file.msg; },
   from(v) { find.club = v; find.n = 25; find.q = ''; draw(); }, div(v) { view.tier = +v; draw(); },
-  visit(v) { if (v === g.me.club) tab = 'squad'; else { find.club = v; find.pos = ''; find.q = ''; find.n = 40; tab = 'market'; } draw(true); },
+  visit(v) { if (v === g.me.club) tab = 'squad'; else { find.side = 'players'; find.club = v; find.pos = ''; find.q = ''; find.n = 40; tab = 'market'; } draw(true); },
   sack() { ask = ''; const r = D.sackManager(g); D.push(g, r.next); D.tidy(g); save(); tab = 'desk'; draw(true); live.textContent = r.t; },
   improve(v) { const r = S.upgrade(g, v); save(); draw(); live.textContent = r.t; },
   restart() { ask = ''; clearTimeout(timer); timer = 0; wipe(); g = null; pick.id = ''; draw(true); },
@@ -413,13 +433,13 @@ function answer(r) {
   if (r.r === 'yes') { file.fee = r.fee; file.step = 'terms'; file.msg = ''; file.counter = 0; } else { file.msg = r.t; file.counter = r.r === 'counter' ? r.c : 0; }
   drawFile();
 }
-dlg.addEventListener('close', () => { const e = file && app.querySelector(`[data-a="file"][data-v="${file.id}"]`); if (e) e.focus({ preventScroll: true }); });
+dlg.addEventListener('close', () => { const e = file && app.querySelector(`[data-a="file"][data-v="${file.id}"], [data-a="who"][data-v="${file.id}"]`); if (e) e.focus({ preventScroll: true }); });
 // After these, a second quick tap would land on whatever has just appeared under the finger, so it's ignored.
-const HUSH = new Set(['begin', 'ready', 'choose', 'advance', 'next', 'job', 'sack', 'restart', 'go', 'bid', 'meet', 'haggle', 'sign', 'sell', 'renew', 'release']);
+const HUSH = new Set(['begin', 'ready', 'choose', 'advance', 'next', 'job', 'sack', 'swap', 'hire', 'restart', 'go', 'bid', 'meet', 'haggle', 'sign', 'sell', 'renew', 'release']);
 document.addEventListener('click', e => {
-  if (e.target === dlg) return dlg.close();                          // tapped outside the file
+  if (e.target === dlg) return performance.now() < deaf ? null : dlg.close();        // tapped outside the file
   const b = e.target.closest('[data-a]');
-  if (!b || b.disabled || (performance.now() < deaf && b.dataset.a !== 'close')) return;
+  if (!b || b.disabled || (performance.now() < deaf && !b.classList.contains('x'))) return;
   DO[b.dataset.a](b.dataset.v);
   if (HUSH.has(b.dataset.a)) deaf = performance.now() + 350;         // counted from when the new screen is up, however slow the phone
 });
@@ -436,6 +456,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'slide') setFee(+t.value);
   if (t.id === 'q') { pick.q = t.value; const s = t.selectionStart; drawStart(); $('q').focus(); $('q').setSelectionRange(s, s); }
+  if (t.id === 'mq') { seek.q = t.value; seek.n = 20; $('found').innerHTML = H.foundBosses(g, seek); }
   if (t.id === 'fq') { find.q = t.value; find.n = 25; $('found').innerHTML = results(); }
 });
 

@@ -38,11 +38,11 @@ test('players’ goals, assists, starts and clean sheets add up to the team’s'
 
 test('better players rate better, so ratings are worth reading', () => {
   let hits = 0, n = 0;
-  for (const seed of [1, 2, 3]) {
+  for (let seed = 1; seed <= 12; seed++) {                            // one season has only two or three pairs worth comparing
     const g = half('norwich', seed, 7), l = F.players(g).filter(x => x.n >= 12 && ['CB', 'MF', 'WG', 'ST'].includes(x.p.pos));
     for (const a of l) for (const b of l) if (a.p.pos === b.p.pos && a.p.a - b.p.a > 4) { n++; hits += a.avg > b.avg; }
   }
-  assert.ok(n > 8 && hits / n > 0.62, `${hits} of ${n}`);
+  assert.ok(n > 12 && hits / n > 0.7, `${hits} of ${n}`);
 });
 
 test('ratings start afresh with a new season and a new club', () => {

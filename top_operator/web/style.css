@@ -130,6 +130,17 @@ section { margin-top: 1.75rem; } section > h2 { margin-bottom: .7rem; }
 .form { flex: none; } .form rect { fill: var(--acc); opacity: .45; } .form .on { opacity: 1; } .form .no { fill: var(--soft); opacity: .4; }
 .mark { display: inline-flex; align-items: flex-end; justify-content: flex-end; gap: .5rem; } .row .mark b { font: 800 1.5rem/1 var(--head); min-width: 1.9rem; }
 
+/* better or worse than expected */
+.over { position: relative; display: block; height: .75rem; border-radius: .38rem; background: var(--well); overflow: hidden; } .over::after { content: ''; position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; background: var(--ink); }
+.over i { position: absolute; top: 0; bottom: 0; background: var(--soft); } .over i.up { background: var(--good); } .over i.dn { background: var(--bad); }
+.overs p:first-child { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; } .overs .num { font-size: 2.2rem; line-height: .9; } .overs .over { height: 1rem; border-radius: .5rem; margin: .5rem 0 .6rem; } .overs p + p { margin-top: .3rem; }
+.row.two-up { grid-template-columns: minmax(0, 1fr) 8.5rem; } .row.two-up .end { display: grid; grid-template-columns: 1fr 2.2rem; gap: .5rem; align-items: center; } .row.two-up .end b { font: 800 1.25rem/1 var(--head); }
+.row.slim { grid-template-columns: 2.1rem minmax(0, 1fr) 3rem; }
+.list li.gap { border-top: 3px double var(--line); }
+.links { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin-top: .8rem; } .links .lnk { min-height: 2rem; }
+.year + .year { border-top: 1px solid var(--line); } .year .why { margin: 0 0 .7rem; } .year .why li + li { margin-top: .2rem; }
+.scroll { overflow-x: auto; } .owed tbody tr + tr > * { border-top: 1px solid var(--line); } .months tbody th .small { font-size: .8125rem; } .months tbody th .lnk { text-align: left; font-size: 1rem; }
+
 /* tables */
 .tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .tbl th { font-size: .8125rem; font-weight: 600; color: var(--soft); text-align: right; padding: .5rem .35rem; } .tbl th:nth-child(2), .tbl td:nth-child(2) { text-align: left; }
 .tbl td { text-align: right; padding: 0 .35rem; height: 2.5rem; border-top: 1px solid var(--line); } .tbl tr > :first-child { padding-left: .8rem; width: 2.2rem; } .tbl tr > :last-child { padding-right: .8rem; font-weight: 700; }

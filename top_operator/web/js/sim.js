@@ -84,6 +84,14 @@ export function strength(g, c, players, jitter = null) {
   if (g.me && g.me.club === c.id) s += meFx(g, players);
   return { s, ...t };
 }
+// What the same players would be worth under an average manager: best keeper, best ten others, then the bench. Everyone is measured against this.
+export function plain(c, players) {
+  const l = players.filter(p => !p.inj && !p.loan).sort((a, b) => b.a - a.a), gk = l.find(p => p.pos === 'GK'), out = l.filter(p => p.pos !== 'GK'), low = c.lvl - 16;
+  let s = gk ? gk.a : low, b = 0;
+  for (let i = 0; i < 10; i++) s += out[i] ? out[i].a : low;
+  for (let i = 10; i < 17; i++) b += out[i] ? out[i].a : c.lvl - 14;
+  return 0.9 * s / 11 + 0.1 * (b / 7 + 5);
+}
 export function mood(players) {
   const top = players.filter(p => p.age > 20).sort((a, b) => b.a - a.a).slice(0, 18);
   return top.length ? top.reduce((s, p) => s + p.m, 0) / top.length : 50;
@@ -140,12 +148,12 @@ export const newSeason = (r0 = 0, from = 0) => ({ n: 0, w: 0, d: 0, l: 0, f: 0, 
 
 // Play every division up to `frac` of the season. Returns what happened to your club on the way.
 export function playTo(g, frac) {
-  const all = squads(g), str = {}, mine = g.me && g.me.club, rep = { games: [], xp: 0, pts: 0 };
-  for (const id in g.C) if (g.C[id].tier) str[id] = strength(g, g.C[id], all[id]);
+  const all = squads(g), str = {}, base = {}, mine = g.me && g.me.club, rep = { games: [], xp: 0, pts: 0 };
+  for (const id in g.C) if (g.C[id].tier) { str[id] = strength(g, g.C[id], all[id]); base[id] = plain(g.C[id], all[id]); }
   const starts = {}, tally = {}, day = new Map();
   const sea = mine ? (g.me.sea ||= newSeason(g.L[g.C[mine].tier].r, g.stage - 1)) : null, was = sea && { ...sea };
   for (let t = 1; t <= 5; t++) {
-    const L = g.L[t], to = Math.round(ROUNDS[t] * frac), n0 = L.r;
+    const L = g.L[t], to = Math.round(ROUNDS[t] * frac), n0 = L.r, V = L.v ||= {};      // v: games, points, points such a squad usually gets
     for (; L.r < to; L.r++) {
       for (const [hi, ai] of pairs(L.ids.length, L.r)) {
         const h = L.ids[hi], a = L.ids[ai], me = h === mine ? 0 : a === mine ? 1 : -1;
@@ -156,8 +164,10 @@ export function playTo(g, frac) {
           for (const [p] of line.xi) starts[p.i] = (starts[p.i] || 0) + 1;
         }
         const [l0, l1] = lam(sh, sa), c0 = l0 * Math.exp(norm(g, 0, 0.1)), c1 = l1 * Math.exp(norm(g, 0, 0.1)), hg = poisson(g, c0), ag = poisson(g, c1);
-        for (const [id, f, x] of [[h, hg, ag], [a, ag, hg]]) {
-          const r = L.tab[id];
+        const due = xPts(...lam(base[h], base[a]));
+        for (const [id, f, x, e] of [[h, hg, ag, due[0]], [a, ag, hg, due[1]]]) {
+          const r = L.tab[id], v = V[id] ||= [0, 0, 0];
+          v[0]++; v[1] += f > x ? 3 : f === x ? 1 : 0; v[2] += e;
           r[0]++; r[f > x ? 1 : f === x ? 2 : 3]++; r[4] += f; r[5] += x;
         }
         if (me >= 0) {
@@ -172,7 +182,7 @@ export function playTo(g, frac) {
             s.n++; s.r += r; s.g += gl; s.a += al; s.cs += x === 0 && (slot === 'GK' || slot === 'CB' || slot === 'FB') ? 1 : 0;
             const t = day.get(p) || [0, 0, 0, 0]; t[0]++; t[1] += r; t[2] += gl; t[3] += al; day.set(p, t);
           }
-          const k = f > x ? 0 : f === x ? 1 : 2, xp = xPts(l0, l1)[me];
+          const k = f > x ? 0 : f === x ? 1 : 2, xp = due[me];
           sea.n++; sea['wdl'[k]]++; sea[me ? 'away' : 'home'][k]++; sea.f += f; sea.x += x; sea.pts += [3, 1, 0][k]; sea.xp += xp; sea.xf += me ? c1 : c0; sea.xx += me ? c0 : c1;
           rep.games.push({ o: me ? h : a, h: me ? 0 : 1, f, x, sc });
           rep.xp += xp; rep.pts += f > x ? 3 : f === x ? 1 : 0;

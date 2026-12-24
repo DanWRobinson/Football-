@@ -33,6 +33,7 @@ def _names(text: str) -> list[tuple[str, str]]:
 def bundle(entry: str = "ui", root: Path = WEB / "js") -> str:
     """Join the ES modules into one script. Each keeps its own scope, so names never clash."""
     done: list[str] = []
+    gives: dict[str, set[str]] = {}
     parts: list[str] = []
 
     def add(name: str, trail: tuple[str, ...]) -> None:
@@ -45,14 +46,21 @@ def bundle(entry: str = "ui", root: Path = WEB / "js") -> str:
             add(m["mod"], (*trail, name))
 
         def swap(m: re.Match) -> str:
-            if m["all"]:
-                return f"const {m['all']} = $m.{m['mod']};"
+            al, some = m["all"], [a for a, _ in _names(m["some"] or "")]
+            if al:                                 # K.fx, and const { fx, club } = K;
+                some = re.findall(rf"\b{al}\.(\w+)", src) + [
+                    a.split(":")[0] for x in re.findall(rf"\{{([^}}]*)\}} = {al};", src) for a, _ in _names(x)]
+            if lost := sorted({a for a in some if a not in gives[m["mod"]]}):
+                raise ValueError(f"{name}.js: {m['mod']}.js doesn't export {', '.join(lost)}")
+            if al:
+                return f"const {al} = $m.{m['mod']};"
             pairs = ", ".join(a if a == b else f"{a}: {b}" for a, b in _names(m["some"]))
             return f"const {{ {pairs} }} = $m.{m['mod']};"
         out = [(n, n) for n in _DECL.findall(src)] + [p for x in _LIST.findall(src) for p in _names(x)]
         body = _LIST.sub("", _DECL.sub("", _IMPORT.sub(swap, src)))
         if left := re.search(r"^(?:import|export)\b.*$", body, re.M):
             raise ValueError(f"{name}.js: can't bundle {left[0]!r}")
+        gives[name] = {b for _, b in out}
         ret = ", ".join(a if a == b else f"{b}: {a}" for a, b in out)
         parts.append(f"$m.{name} = (() => {{\n{body.strip()}\nreturn {{ {ret} }};\n}})();")
         done.append(name)

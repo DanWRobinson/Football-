@@ -25,3 +25,8 @@ export function formBars(fm, stages, label) {
   const by = new Map(fm.map(x => [x[0], x[2]])), h = v => Math.max(3, Math.min(20, (v - 5) / 2.8 * 20)), w = 6, last = stages.at(-1);
   return `<svg class="form" width="${stages.length * (w + 2)}" height="21" viewBox="0 0 ${stages.length * (w + 2)} 21" role="img" aria-label="${label}">${stages.map((k, i) => { const v = by.get(k), z = v === undefined ? 1.5 : h(v); return `<rect class="${v === undefined ? 'no' : k === last ? 'on' : ''}" x="${i * (w + 2)}" y="${(21 - z).toFixed(1)}" width="${w}" height="${z.toFixed(1)}" rx="1.500"/>`; }).join('')}</svg>`;
 }
+// Points above or below what's usual: a bar that grows right from the middle when it's good, and left when it isn't.
+export function overBar(d, most = 15) {
+  const w = Math.max(2, Math.min(50, Math.abs(d) / most * 50)), up = d >= 0;
+  return `<span class="over" aria-hidden="true"><i class="${Math.round(d) === 0 ? '' : up ? 'up' : 'dn'}" style="${up ? 'left' : 'right'}:50%;width:${w.toFixed(1)}%"></i></span>`;
+}

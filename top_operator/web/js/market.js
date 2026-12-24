@@ -4,6 +4,7 @@ import { value, wageFor, nice, money, wage, POSN, TRAIT, STYLE, FORM, surname } 
 import { squad, squads, move, fit, eye, strength } from './sim.js';
 import { MINPOS } from './world.js';
 import { feud } from './rivals.js';
+import { bank } from './record.js';
 
 export const WINDOWS = { jul: 1, aug: 1, dead: 1, jan: 1, feb: 1 };
 export const STAGES = [
@@ -92,7 +93,7 @@ export const signOn = (g, p) => (p.c ? 0 : nice(wants(g, p) * 8));
 export function split(fee, up) { return up ? [nice(fee * 0.9), 0, 0] : [fee / 3, fee / 3, fee / 3]; }
 export function afford(g, fee, up, w = 0) {
   const me = g.me, s = split(fee, up), b = bill(g) + w;
-  if (s[0] > me.kitty + 0.5) return `The kitty is ${money(me.kitty)} and this needs ${money(s[0])} now.`;
+  if (s[0] > 0 && s[0] > me.kitty + 0.5) return `The kitty is ${money(me.kitty)} and this needs ${money(s[0])} now.`;
   if (s[1] && me.owe[0] - me.due[0] + s[1] > me.grant * 1.1) return `Next season’s money is spoken for: ${money(me.owe[0])} is already owed. The owner won’t commit more.`;
   if (b > me.cap * 1.1) return `That takes the wage bill to ${wage(b)}. The cap is ${wage(me.cap)} and the owner will only stretch 10%.`;
   return '';
@@ -134,7 +135,7 @@ export function opinion(g, p) {                                      // what you
   if (e > bar - 3) return { ok: 1, t: `${who} can use him, but he’d have to fight for his place.` };
   return { ok: 0, t: `${who} has better already.` };
 }
-export function join(g, p, cid, w, y) { move(g, p, cid); p.w = w; p.y = y; p.st = 0; p.rn = 0; p.loan = 0; p.of = null; p.ls = 0; p.rc = 0; p.m = 65; delete p.won; delete p.paid; delete p.se; delete p.lr; }
+export function join(g, p, cid, w, y) { if (cid !== p.c) bank(g, p); move(g, p, cid); p.w = w; p.y = y; p.st = 0; p.rn = 0; p.loan = 0; p.of = null; p.ls = 0; p.rc = 0; p.m = 65; delete p.won; delete p.paid; delete p.se; delete p.lr; delete p.home; delete p.so; }
 // Final step: agree wages and bring him in. `wanted` marks a signing the manager asked for.
 export function sign(g, pid, fee, up, years, w, wanted = 0) {
   const p = g.P[pid], op = opinion(g, p), from = g.C[p.c], on = signOn(g, p);
@@ -148,7 +149,7 @@ export function sign(g, pid, fee, up, years, w, wanted = 0) {
   delete g.neg[pid];
   const chips = fx(g, { rel: wanted ? 9 : op.ok === 2 ? 4 : op.ok === 0 ? -7 : 1, conf: over ? -3 : 0, fans: p.a > level(g) + 2 ? 4 : 1 });
   g.me.in.push([p.i, p.n, fee || on]);
-  say(g, `${p.n} joins ${from ? `from ${from.s} for ${money(fee)}` : 'on a free transfer'}.`);
+  say(g, `${p.n} joins ${from ? `from ${from.s}${fee ? ` for ${money(fee)}` : ' in exchange'}` : 'on a free transfer'}.`);
   return { r: 'yes', t: `${name} signs. ${over ? 'He breaks the wage cap, and the owner has noticed. ' : ''}${op.t}`, chips };
 }
 export function haggle(g, pid, w) {                                  // offer less than he wants, once
@@ -166,7 +167,7 @@ export function buyers(g, p, n = 3) {
 }
 export function offers(g, pid) {                                     // hawk him around: one go per stage
   const p = g.P[pid];
-  if (!isOpen(g) || p.new === g.year) return [];                     // nobody buys what you've just bought
+  if (!isOpen(g) || p.new === g.year || p.home) return [];                     // nobody buys what you've just bought
   if (p.of && p.of.s === g.stage && p.of.y === g.year) return p.of.l;
   const seen = new Set(), l = [];
   for (const c of buyers(g, p, 3)) {
@@ -181,6 +182,7 @@ export function rank(g, p) { return mine(g).filter(q => q.a > p.a).length; }
 export function sell(g, pid, cid, fee, up) {
   const p = g.P[pid], c = g.C[cid], r = rank(g, p), hot = feudWith(g, { c: cid }), left = mine(g).filter(q => q.pos === p.pos).length - 1;
   if (p.c !== g.me.club) return { r: 'no', t: 'He’s already gone.' };
+  if (p.home) return { r: 'no', t: BORROWED(g, p) };
   if (mine(g).length <= 15) return { r: 'no', t: 'You can’t sell. You’d struggle to name a bench.' };
   const f = up ? nice(fee * 0.9) : fee, was = p.paid;
   receive(g, fee, up);
@@ -190,9 +192,11 @@ export function sell(g, pid, cid, fee, up) {
   say(g, `${p.n} leaves for ${c.s}, ${money(f)}${up ? ' up front' : ' over three seasons'}.`);
   return { r: 'yes', t: `${surname(p.n)} goes to ${c.s} for ${money(f)}.${was && f > was ? ` That’s ${money(f - was)} more than you paid.` : ''}`, chips };
 }
+export const BORROWED = (g, p) => `He’s on loan from ${g.C[p.home].s}. He goes back in the summer.`;
 export const payoff = p => nice(p.w * 26 * Math.max(1, p.y) * 0.6);
 export function release(g, pid) {
   const p = g.P[pid], cost = payoff(p);
+  if (p.home) return { r: 'no', t: BORROWED(g, p) };
   if (cost > g.me.kitty) return { r: 'cant', t: `Paying him off costs ${money(cost)} and the kitty is ${money(g.me.kitty)}.` };
   if (mine(g).length <= 15) return { r: 'no', t: 'You’d struggle to name a bench without him.' };
   g.me.kitty -= cost; join(g, p, '', p.w, 0);
@@ -207,6 +211,7 @@ export function renewAsk(g, p) {
 }
 export function renew(g, pid, w, y, rc = 0) {
   const p = g.P[pid], b = bill(g) - p.w + w;
+  if (p.home) return { r: 'no', t: BORROWED(g, p) };
   if (p.sg === g.year) return { r: 'no', t: 'He’s already signed one new contract this season.' };
   if (b > g.me.cap * 1.1) return { r: 'cant', t: `That takes the wage bill to ${wage(b)}, more than 10% over the cap.` };
   const over = b > g.me.cap && w > p.w;
@@ -236,9 +241,11 @@ export function aiMarket(g, n) {
     if (!best) continue;
     const from = g.C[best.c], fee = from ? nice(value(best) * (1 + rnd(g) * 0.3)) : 0;
     if (from) all[from.id] = all[from.id].filter(p => p !== best);
+    const cut = from && best.so === g.me.club ? nice(fee / 4) : 0;                      // you kept a share of him
+    if (cut) { g.me.kitty += cut; say(g, `${best.n} moves on from ${from.s}. Your quarter is ${money(cut)}.`); }
     join(g, best, c.id, wageFor(best.a, best.age) * 1.05, rint(g, 2, 4)); best.new = g.year;
     all[c.id].push(best);
-    big.push({ p: best.n, from: from ? from.s : null, to: c.s, fee, tier: c.tier });
+    big.push({ p: best.n, from: from ? from.s : null, to: c.s, fee, tier: c.tier, cut });
     if (all[c.id].length > 27) {                                     // make room
       const w = all[c.id].filter(p => all[c.id].filter(q => q.pos === p.pos).length > MINPOS[p.pos]).sort((a, b) => a.p - b.p)[0];
       if (w && w !== best) { join(g, w, '', w.w, 0); all[c.id] = all[c.id].filter(p => p !== w); }

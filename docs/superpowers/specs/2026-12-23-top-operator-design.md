@@ -89,6 +89,23 @@ they change nothing about results.
 though a player can cross over once his contract is up. Lesser rivals rarely deal, ask about a third more, and your fans
 mind. A manager who has left a club isn't offered back to it for five seasons, or to its bitterest rival for a year.
 
+**Finding a manager** (added 24 December after Dan played it): the managers' side of the Market tab can be searched and
+sorted like the players' side. Anyone out of work can start today. One in a job costs compensation, may say no, and his old
+club appoints somebody else. Hiring over the top of your current manager means paying him off, and counts as a sacking.
+
+**Against expectations** (added 24 December at Dan's request): points won, less the points a squad that good would usually
+get under an average manager. Every club is measured the same way after every game. The average manager comes out close to
+nought, and a season of plain luck can be worth eight points or so, which is why the wording stays careful. A manager's
+standing moves a little each season with this figure.
+
+**History** (added 24 December at Dan's request): one short row for each person, season and club. Your own players also keep
+assists and an average mark. People who worked for you are remembered after they leave the game.
+
+**Situations** (added 24 December after Dan found them repetitive): everyday business is dealt in three kinds (somebody to
+sign, somebody to sell, somebody with something on their mind), at most one of each at a time, and the rest are stories. The
+game remembers when you last saw each one, even if you change clubs. A story rests for about three seasons. Some choices
+bring a second part a stage or two later.
+
 ## Left to the builder
 
 Numbers and balance, the full decision list, and the look. Balance is checked by simulated careers.
