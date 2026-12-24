@@ -3,6 +3,7 @@ import { rnd, rint, pick, norm, chance, clamp, weighted } from './rng.js';
 import { value, wageFor, nice, money, wage, POSN, TRAIT, STYLE, FORM, surname } from './values.js';
 import { squad, squads, move, fit, eye, strength } from './sim.js';
 import { MINPOS } from './world.js';
+import { feud } from './rivals.js';
 
 export const WINDOWS = { jul: 1, aug: 1, dead: 1, jan: 1, feb: 1 };
 export const STAGES = [
@@ -67,7 +68,8 @@ const suit = (g, cid, p) => {                                       // how attra
   if (p.a > c.lvl + 6) d -= (p.a - c.lvl - 6) * 2;
   return d;
 };
-export function keen(g, p, cid = g.me.club) { const d = suit(g, cid, p) + p.nz; return d >= -2.5 ? 2 : d >= -8 ? 1 : 0; }
+export const feudWith = (g, p) => feud(p.c, g.me.club);
+export function keen(g, p, cid = g.me.club) { if (feud(p.c, cid) === 2) return 0; const d = suit(g, cid, p) + p.nz; return d >= -2.5 ? 2 : d >= -8 ? 1 : 0; }
 export const KEEN = ['Not interested', 'Could be talked round', 'Would come'];
 export function ask(g, p) {
   const from = g.C[p.c];
@@ -75,7 +77,7 @@ export function ask(g, p) {
   const ps = squad(g, p.c), same = ps.filter(q => q.pos === p.pos).sort((a, b) => b.a - a.a), key = same.indexOf(p) < 2 && p.a > from.lvl - 3;
   const pub = value({ ...p, a: p.a + p.pub, p: p.p + p.pub });
   const n = g.neg[p.i];
-  return nice(Math.max(pub * (key ? 1.35 : 0.95) * (ps.length < 20 ? 1.15 : 1) * (lastDay(g) ? 1.12 : 1) * (n ? n.x : 1), 10));
+  return nice(Math.max(pub * (key ? 1.35 : 0.95) * (ps.length < 20 ? 1.15 : 1) * (lastDay(g) ? 1.12 : 1) * (feudWith(g, p) ? 1.35 : 1) * (n ? n.x : 1), 10));
 }
 // The scouts' guess at the price, which can be wrong in both directions.
 export function guide(g, p) { const a = ask(g, p); return a ? [nice(a * (0.86 + p.nz * 0.06)), nice(a * (1.12 + p.nz * 0.06))] : [0, 0]; }
@@ -105,6 +107,7 @@ export function receive(g, fee, up) {
 export function bid(g, pid, fee, up = false) {
   const p = g.P[pid];
   if (!p || !isOpen(g) || p.c === g.me.club) return { r: 'no', t: 'The window is shut.' };
+  if (feudWith(g, p) === 2) return { r: 'no', t: `${g.C[p.c].s} won’t sell to ${club(g).s}, whatever you offer.` };
   if (!keen(g, p)) return { r: 'no', t: `${surname(p.n)} doesn’t want to come. You’d need to be a bigger club.` };
   const why = afford(g, fee, up);
   if (why) return { r: 'cant', t: why };
@@ -159,7 +162,7 @@ export function haggle(g, pid, w) {                                  // offer le
 // ---- selling ----
 export function buyers(g, p, n = 3) {
   const v = value(p), all = Object.values(g.C).filter(c => c.id !== g.me.club && p.a > c.lvl - 5 && p.a < c.lvl + 6 && keen(g, p, c.id));
-  return all.length ? Array.from({ length: n }, () => weighted(g, all, c => 1 + (c.lvl > p.a - 1 ? 1 : 0) + (v > 20000 && c.tier === 1 ? 2 : 0))) : [];
+  return all.length ? Array.from({ length: n }, () => weighted(g, all, c => (1 + (c.lvl > p.a - 1 ? 1 : 0) + (v > 20000 && c.tier === 1 ? 2 : 0)) * (feud(p.c, c.id) ? 0.12 : 1))) : [];
 }
 export function offers(g, pid) {                                     // hawk him around: one go per stage
   const p = g.P[pid];
@@ -176,14 +179,14 @@ export function offers(g, pid) {                                     // hawk him
 }
 export function rank(g, p) { return mine(g).filter(q => q.a > p.a).length; }
 export function sell(g, pid, cid, fee, up) {
-  const p = g.P[pid], c = g.C[cid], r = rank(g, p), left = mine(g).filter(q => q.pos === p.pos).length - 1;
+  const p = g.P[pid], c = g.C[cid], r = rank(g, p), hot = feudWith(g, { c: cid }), left = mine(g).filter(q => q.pos === p.pos).length - 1;
   if (p.c !== g.me.club) return { r: 'no', t: 'He’s already gone.' };
   if (mine(g).length <= 15) return { r: 'no', t: 'You can’t sell. You’d struggle to name a bench.' };
   const f = up ? nice(fee * 0.9) : fee, was = p.paid;
   receive(g, fee, up);
   g.me.out.push([p.i, p.n, f, was || 0]);
   join(g, p, cid, Math.max(p.w, wageFor(p.a, p.age)), rint(g, 3, 5));
-  const chips = fx(g, { rel: r < 5 ? -9 : r < 11 ? -5 : left < MINPOS[p.pos] - 1 ? -3 : 1, fans: r < 3 ? -9 : r < 8 ? -4 : 0, conf: g.me.own === 4 || g.me.own === 3 ? 2 : 0 });
+  const chips = fx(g, { rel: r < 5 ? -9 : r < 11 ? -5 : left < MINPOS[p.pos] - 1 ? -3 : 1, fans: (r < 3 ? -9 : r < 8 ? -4 : 0) - (hot ? (r < 16 ? 6 : 2) : 0), conf: g.me.own === 4 || g.me.own === 3 ? 2 : 0 });
   say(g, `${p.n} leaves for ${c.s}, ${money(f)}${up ? ' up front' : ' over three seasons'}.`);
   return { r: 'yes', t: `${surname(p.n)} goes to ${c.s} for ${money(f)}.${was && f > was ? ` That’s ${money(f - was)} more than you paid.` : ''}`, chips };
 }
@@ -224,7 +227,8 @@ export function aiMarket(g, n) {
     let best = null, bs = 0;
     for (const p of byPos[pos] || []) {
       if (p.a < bar + 1 || p.a > c.lvl + 6 || p.c === c.id || p.new === g.year) continue;
-      const from = g.C[p.c];
+      const from = g.C[p.c], hot = feud(p.c, c.id);
+      if (hot && (hot === 2 || !chance(g, 0.1))) continue;
       if (from && (all[p.c].length <= 19 || (from.lvl > c.lvl + 1 && p.a > from.lvl - 3))) continue;
       const s = (p.a - bar) * (fit(p, m) === 0 ? 0.3 : 1) * (p.age > 30 ? 0.6 : 1) * (0.4 + rnd(g));
       if (s > bs) { bs = s; best = p; }

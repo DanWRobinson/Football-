@@ -86,7 +86,7 @@ def test_hiring_list_is_recent_managers_without_a_job(monkeypatch):
     cs = [{"id": "x", "name": "X", "fm": "1", "lvl": 60.0}]
     assert squads.add_squads(cs) == 1
     free = squads.out_of_work(cs, 2026, [["Page Down", "SCO", 55, 58.0]])
-    assert free == [["Just Left", "ENG", 47, 62.0], ["Page Down", "SCO", 55, 58.0]]
+    assert free == [["Just Left", "ENG", 47, 62.0, ["x"]], ["Page Down", "SCO", 55, 58.0]]
     assert "players/9" not in asked and "players/3" not in asked and "players/1" not in asked
     assert "past" not in cs[0]                                               # working notes stay out of the snapshot
 
@@ -112,7 +112,8 @@ def test_snapshot_is_complete():
     managers = [c["m"] for c in cs if c["m"]]
     assert len(managers) >= 100 and all(n and 25 <= age <= 80 for n, nat, age, shape in managers)
     free = w["free"]
-    assert len(free) >= 25 and all(n and 25 <= age <= 66 and 30 <= q <= 95 for n, nat, age, q in free)
+    assert len(free) >= 25 and all(n and 25 <= age <= 66 and 30 <= q <= 95 and left <= {c["id"] for c in cs}
+                                  for n, nat, age, q, left in ((*r[:4], set(r[4])) for r in free))
     names = [m[0] for m in managers] + [m[0] for m in free]
     assert len(set(names)) == len(names)                       # nobody is in work and out of it
 

@@ -148,6 +148,7 @@ sack managers, spread fees over three seasons, and keep the owner happy. You nev
   managers and their usual formations (from FotMob's public pages), including a hiring list of managers currently out
   of work. **What's invented:** owners, staff, wages, contract lengths, hidden potential and everything that happens.
   Managers' playing styles are judgement calls, kept in `top_operator/web/js/managers.js`. The game never quotes a real person.
+- **Rivals:** `top_operator/web/js/rivals.js` lists the clubs that never deal with each other and those that rarely do.
 - **How the season is going:** Squad, then Performance. Points and goals against what the chances were worth, each part
   of the team ranked in the division, and a mark out of 10 for every player. Marks describe results; they don't affect them.
 - **Where it lives:** the rules are plain JavaScript in `top_operator/web/js` with no screen code outside `ui.js` and

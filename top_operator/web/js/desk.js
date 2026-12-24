@@ -4,6 +4,7 @@ import { value, wageFor, nice, money, wage, POSN, TRAIT, STYLE, FORM, surname, o
 import { fit, eye, squad, posOf, DIV, RULES, ROUNDS, strength } from './sim.js';
 import { makePlayer, makeManager, mgrWage, OWNERS } from './world.js';
 import { person, anyone } from './names.js';
+import { feud, part, shun } from './rivals.js';
 import * as K from './market.js';
 
 const { fx, club, boss, mine, stage, isOpen, lastDay, bill } = K;
@@ -38,7 +39,7 @@ function targets(g, pos) {
   let a = null, as = -1e9, b = null, bs = -1e9;
   for (const id in g.P) {
     const p = g.P[id];
-    if (p.pos !== pos || p.c === me.club || p.new === g.year || !K.keen(g, p)) continue;
+    if (p.pos !== pos || p.c === me.club || p.new === g.year || K.feudWith(g, p) || !K.keen(g, p)) continue;
     const e = eye(p, pos, m);
     if (e < bar - 1 && p.age > 22) continue;
     const fee = K.ask(g, p), w = K.wants(g, p);
@@ -61,7 +62,7 @@ export const CARDS = {
   // ================= the job itself =================
   hire: {
     make(g) {
-      const c = club(g), pool = Object.values(g.M).filter(m => !m.c && Math.abs(m.q - c.lvl) < 9);
+      const c = club(g), pool = Object.values(g.M).filter(m => !m.c && Math.abs(m.q - c.lvl) < 9 && !shun(g, m, c.id));
       while (pool.length < 4) { const m = makeManager(g, c.lvl - 1); pool.push(m); }
       const pickd = [], styles = new Set();
       for (const m of shuffle(g, pool)) if (pickd.length < 4 && !styles.has(m.st)) { styles.add(m.st); pickd.push(m.i); }
@@ -117,10 +118,10 @@ export const CARDS = {
       return null;
     },
     view(g, d) {
-      const p = P(g, d.id), c = g.C[d.c], m = boss(g), r = K.rank(g, p), more = nice(d.fee * 1.25), bigger = c.lvl > club(g).lvl + 2;
+      const p = P(g, d.id), c = g.C[d.c], m = boss(g), r = K.rank(g, p), more = nice(d.fee * 1.25), bigger = c.lvl > club(g).lvl + 2, hot = feud(c.id, club(g).id) ? ' They’re rivals. The fans won’t like it.' : '';
       return { from: { n: c.n, r: 'Bid received' }, p: p.i, t: `${c.s} want ${surname(p.n)}`,
         b: `${money(d.fee)} for your ${p.age}-year-old ${his[p.pos]}${lastDay(g) ? ', and the window shuts tonight' : ''}. ${starts(g, p)} ${m ? (r < 6 ? `He’s the last player ${surname(m.n)} would want to lose.` : r < 13 ? `${surname(m.n)} would rather keep him.` : `${surname(m.n)} wouldn’t miss him.`) : ''} ${p.paid ? `You paid ${money(p.paid)}.` : ''}`,
-        o: [{ l: `Sell him for ${money(d.up ? nice(d.fee * 0.9) : d.fee)}`, h: d.up ? 'They’ll pay it all now.' : 'Paid over three seasons.' + (g.me.cut < 1 ? ` The owner keeps ${Math.round((1 - g.me.cut) * 100)}%.` : '') },
+        o: [{ l: `Sell him for ${money(d.up ? nice(d.fee * 0.9) : d.fee)}`, h: (d.up ? 'They’ll pay it all now.' : 'Paid over three seasons.' + (g.me.cut < 1 ? ` The owner keeps ${Math.round((1 - g.me.cut) * 100)}%.` : '')) + hot },
           { l: `Hold out for ${money(more)}`, h: 'They might pay. They might walk.' },
           { l: 'Turn it down', h: bigger ? 'It’s a bigger club. He may sulk.' : 'He’s staying.' }] };
     },
@@ -195,7 +196,7 @@ export const CARDS = {
   },
   poach: {
     w: g => (boss(g) && ['jul', 'nov', 'jan', 'mar'].includes(stage(g).k) && posOf(g, club(g).id) <= mid(g, g.me.tgt) - 2 && !g.me.poached ? 2 : 0),
-    make(g) { const m = boss(g), l = Object.values(g.C).filter(c => c.tier && c.lvl > club(g).lvl + 3 && c.lvl < m.q + 9); if (!l.length) return null; g.me.poached = 1; return { c: pick(g, l).id, comp: cash(g, 28 + rint(g, 0, 20)) }; },
+    make(g) { const m = boss(g), l = Object.values(g.C).filter(c => c.tier && c.lvl > club(g).lvl + 3 && c.lvl < m.q + 9 && !feud(c.id, club(g).id)); if (!l.length) return null; g.me.poached = 1; return { c: pick(g, l).id, comp: cash(g, 28 + rint(g, 0, 20)) }; },
     view(g, d) {
       const m = boss(g), c = g.C[d.c];
       return { from: { n: c.n, r: 'Official approach' }, t: `${c.s} want your manager`, b: `They’ve asked for permission to talk to ${m.n}. They’ll pay ${money(d.comp)} compensation. ${m.rel > 65 ? 'He seems happy here. It would help to hear that you want him to stay.' : 'He hasn’t said which way he’s leaning.'}`,
@@ -300,7 +301,7 @@ export const CARDS = {
   },
   loan: {
     w: g => (['aug', 'dead', 'jan'].includes(stage(g).k) ? 1.8 : 0),
-    make(g) { const p = mine(g).filter(q => q.age <= 21 && !q.loan && !q.inj && K.rank(g, q) > 13 && q.p > club(g).lvl - 2).sort((a, b) => b.p - a.p)[0]; if (!p) return null; const l = Object.values(g.C).filter(c => c.tier > club(g).tier && Math.abs(c.lvl - p.a) < 6); return { id: p.i, c: (l.length ? pick(g, l) : pick(g, Object.values(g.C).filter(c => c.tier === 5))).id }; },
+    make(g) { const p = mine(g).filter(q => q.age <= 21 && !q.loan && !q.inj && K.rank(g, q) > 13 && q.p > club(g).lvl - 2).sort((a, b) => b.p - a.p)[0]; if (!p) return null; const l = Object.values(g.C).filter(c => c.tier > club(g).tier && Math.abs(c.lvl - p.a) < 6 && !feud(c.id, club(g).id)); return { id: p.i, c: (l.length ? pick(g, l) : pick(g, Object.values(g.C).filter(c => c.tier === 5 && !feud(c.id, club(g).id)))).id }; },
     view(g, d) { const p = P(g, d.id), c = g.C[d.c]; return { from: { n: c.n, r: 'Loan enquiry' }, p: p.i, t: `${c.s} want to borrow ${surname(p.n)}`, b: `He’s ${p.age} and isn’t near your team yet. They say he’d start every week. You’d have him back in the summer.`, o: [{ l: 'Let him go and play', h: 'He’ll improve faster. You can’t call him back.' }, { l: 'Keep him here', h: 'Cover, if you need it.' }] }; },
     act(g, d, i) { const p = P(g, d.id); if (i) return done('He stays, and trains with the first team.'); p.loan = d.c; p.m = clamp(p.m + 10, 0, 100); return done(`${surname(p.n)} packs a bag for ${g.C[d.c].s}.`); },
   },
@@ -360,11 +361,11 @@ export function mid(g, t) {                                          // where yo
 }
 export const severance = (g, m) => nice(Math.min(mgrWage(m) * 52 * 0.3 * Math.max(1, m.yrs), g.me.grant0 * 0.3));
 export function leave(g, m, to) {
-  const c = club(g); m.c = to; c.m = ''; g.me.left = m.i;
-  if (to) { const o = g.M[g.C[to].m]; if (o) o.c = ''; g.C[to].m = m.i; }
+  const c = club(g); m.c = to; c.m = ''; g.me.left = m.i; part(g, m, c.id);
+  if (to) { const o = g.M[g.C[to].m]; if (o) { o.c = ''; part(g, o, to); } g.C[to].m = m.i; }
 }
 export function appoint(g, m) {
-  const c = club(g), old = boss(g); if (old) old.c = '';
+  const c = club(g), old = boss(g); if (old) { old.c = ''; part(g, old, c.id); }
   m.c = c.id; c.m = m.i; m.rel = 62; m.yrs = 3; m.since = g.year * 10 + g.stage; g.me.newm = g.year;
   for (const p of mine(g)) if (p.won) delete p.won;                 // clean slate for the players
   K.say(g, `${m.n} is appointed manager.`);

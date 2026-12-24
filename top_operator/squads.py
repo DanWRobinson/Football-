@@ -130,8 +130,8 @@ def add_squads(clubs: list[dict], previous: dict[str, dict] | None = None) -> in
 
 
 def out_of_work(clubs: list[dict], season: int, previous: list[list] | None = None) -> list[list]:
-    """[[name, country code, age, level], ...]: managers who left one of these clubs this season or last
-    and have no job now. Their level is that club's, nudged by their results there."""
+    """[[name, country code, age, level, [club, ...]], ...]: managers who left these clubs this season or last
+    and have no job now. Their level is their last club's, nudged by their results there."""
     busy, seen, old = set(), {}, {r[0]: r for r in previous or []}
     recent = {f"{y}/{y + 1}" for y in (season - 1, season)}
     for c in clubs:
@@ -141,17 +141,19 @@ def out_of_work(clubs: list[dict], season: int, previous: list[list] | None = No
             if h.get("season") not in recent:
                 continue
             n = h.get("win", 0) + h.get("draw", 0) + h.get("loss", 0)
-            s = seen.setdefault(h["id"], dict(name=h["name"], games=0, points=0.0, last=("", 0, 0)))
+            s = seen.setdefault(h["id"], dict(name=h["name"], games=0, points=0.0, last=("", 0, 0), clubs=[]))
             s["games"] += n
             s["points"] += n * (h.get("pointsPerGame") or 0)
             s["last"] = max(s["last"], (h["season"], n, c["lvl"]))
+            if c["id"] not in s["clubs"]:
+                s["clubs"].append(c["id"])
     out, names = [], {c["m"][0] for c in clubs if c.get("m")}
     for i, s in seen.items():
         if i in busy or s["games"] < FEWEST:
             continue
         try:
             who = parse_unemployed(page(f"players/{i}"))
-            row = who and [*who, round(s["last"][2] + max(-4, min(4, (s["points"] / s["games"] - 1.35) * 5)), 1)]
+            row = who and [*who, round(s["last"][2] + max(-4, min(4, (s["points"] / s["games"] - 1.35) * 5)), 1), s["clubs"]]
         except Exception as e:  # noqa: BLE001 - keep last week's entry, if there was one
             log.warning("manager %s: %s", s["name"], e)
             row = old.get(s["name"])

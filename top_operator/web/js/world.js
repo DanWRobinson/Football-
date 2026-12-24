@@ -94,7 +94,7 @@ export function newGame(data, clubId, seed, name = '') {
   }
   for (let i = 0; i < 45; i++) { const lvl = 42 + rnd(g) * 26; makePlayer(g, { pos: pick(g, Object.keys(NEED)), a: lvl, age: rint(g, 24, 35), y: 0 }); }
   const jobless = data.free || [];                                   // real managers between jobs, then invented ones
-  for (const w of jobless) makeManager(g, w[3], '', w).q = clamp(w[3], 38, 92);
+  for (const w of jobless) Object.assign(makeManager(g, w[3], '', w), { q: clamp(w[3], 38, 92), was: Object.fromEntries((w[4] || []).map(id => [id, g.year])) });
   for (let i = jobless.length; i < 40; i++) makeManager(g, 44 + rnd(g) * 38);
   newLeagues(g); newCup(g);
   return g;

@@ -3,6 +3,7 @@ import { rnd, rint, pick, norm, chance, clamp, weighted, shuffle } from './rng.j
 import { TIER, value, wageFor, nice, money, surname, ord, FORM, STYLE } from './values.js';
 import { squad, squads, move, strength, fit, playTo, cupTo, newCup, newLeagues, newSeason, endLeagues, table, posOf, RULES, ROUNDS, DIV, CUPR } from './sim.js';
 import { makePlayer, makeManager, newOwner, OWNERS, MINPOS, NEED } from './world.js';
+import { part, shun } from './rivals.js';
 import * as K from './market.js';
 import { deal, mkStaff, mid, tidy, open } from './desk.js';
 
@@ -162,8 +163,8 @@ function churn(g, news) {                                            // other cl
     T.forEach((x, i) => {
       const c = g.C[x.id];
       if (c.id === g.me.club || i - by.indexOf(x) < 7 || x.r[0] < 8 || !chance(g, 0.16)) return;
-      const old = g.M[c.m]; if (old) old.c = '';
-      const ps = squad(g, c.id), l = Object.values(g.M).filter(m => !m.c && m !== old && Math.abs(m.q - c.lvl) < 8);
+      const old = g.M[c.m]; if (old) { old.c = ''; part(g, old, c.id); }
+      const ps = squad(g, c.id), l = Object.values(g.M).filter(m => !m.c && Math.abs(m.q - c.lvl) < 8 && !shun(g, m, c.id));
       const m = l.sort((a, b) => ps.reduce((s, p) => s + fit(p, b) - fit(p, a), 0))[0] || makeManager(g, c.lvl);
       m.c = c.id; c.m = m.i;
       if (t === club(g).tier && old) news.push(`${c.s} sack ${old.n}. ${m.n} takes over.`);

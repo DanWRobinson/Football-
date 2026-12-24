@@ -85,6 +85,10 @@ league-place line, a table by part of the season, each part of the team ranked i
 players with their form. The desk names who did well and who struggled. Marks are a description, not an input:
 they change nothing about results.
 
+**Rivals** (added 24 December after Dan played it): bitter rivals never sell to each other, for you or for other clubs,
+though a player can cross over once his contract is up. Lesser rivals rarely deal, ask about a third more, and your fans
+mind. A manager who has left a club isn't offered back to it for five seasons, or to its bitterest rival for a year.
+
 ## Left to the builder
 
 Numbers and balance, the full decision list, and the look. Balance is checked by simulated careers.
