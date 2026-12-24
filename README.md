@@ -137,23 +137,26 @@ python -m footy watch build --no-refresh   # rebuild from what's stored
 python -m footy watch doctor --days 7      # how recent videos were matched (raw titles: spoilers!)
 ```
 
-## Upstairs (the director of football game)
+## Top Operator (the director of football game)
 
 A separate app that shares this repo and site. You run a real English club from the boardroom: sign players, hire and
 sack managers, spread fees over three seasons, and keep the owner happy. You never pick the team.
 
-- **Play it:** `https://<your-name>.github.io/<repo>/upstairs/`. It has its own icon if you add it to your home screen,
+- **Play it:** `https://<your-name>.github.io/<repo>/top-operator/`. It has its own icon if you add it to your home screen,
   saves on your device, and opens without a signal once you've played it online.
-- **What's real:** clubs, divisions and strengths (from this app's ratings), and squads, ages, positions and market
-  values (from FotMob's public squad pages). **What's invented:** managers, owners, wages, contract lengths, hidden
-  potential and everything that happens.
-- **Where it lives:** the rules are plain JavaScript in `upstairs/web/js` with no screen code outside `ui.js` and
-  `scene.js`. `upstairs/build.py` joins it all into one page.
+- **What's real:** clubs, divisions and strengths (from this app's ratings), and squads, ages, positions, market values,
+  managers and their usual formations (from FotMob's public pages), including a hiring list of managers currently out
+  of work. **What's invented:** owners, staff, wages, contract lengths, hidden potential and everything that happens.
+  Managers' playing styles are judgement calls, kept in `top_operator/web/js/managers.js`. The game never quotes a real person.
+- **How the season is going:** Squad, then Performance. Points and goals against what the chances were worth, each part
+  of the team ranked in the division, and a mark out of 10 for every player. Marks describe results; they don't affect them.
+- **Where it lives:** the rules are plain JavaScript in `top_operator/web/js` with no screen code outside `ui.js` and
+  `scene.js`. `top_operator/build.py` joins it all into one page.
 
 ```bash
-python -m upstairs refresh               # rebuild upstairs/data/world.json (about 4 minutes the first time)
-python -m upstairs build --out site      # write site/upstairs/
-node --test tests/upstairs/*.test.mjs    # the rules, including ten-season careers
+python -m top_operator refresh           # rebuild top_operator/data/world.json (about 6 minutes the first time)
+python -m top_operator build --out site  # write site/top-operator/
+node --test tests/top_operator/*.test.mjs  # the rules, including ten-season careers
 ```
 
 The Daily report builds and checks it in a browser. If anything goes wrong, the rest of the site is published without it.
@@ -331,7 +334,7 @@ footy/pipeline.py        fetch -> reconcile names/dates -> SQLite (data/footy.db
 footy/models/            data prep, ratings, probabilities, value, backtest, form, FPL, props
 app/dashboard.py         Streamlit UI
 footy/tickets/           LFC ticket sale alerts, credit tracker, Ticket Exchange alerts (config/tickets.yaml)
-upstairs/                the director of football game (separate app, same site)
+top_operator/            the director of football game (separate app, same site)
 footy/report.py          static phone/iPad page (published daily by .github/workflows/daily-report.yml)
 .devcontainer/           one-tap GitHub Codespaces setup
 tests/                   parser tests on sample payloads, model recovery tests, dashboard smoke tests

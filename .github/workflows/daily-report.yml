@@ -100,17 +100,17 @@ jobs:
             rm -rf site/watch site/stremio
           }
 
-      # Upstairs is a separate game that shares this site: if it fails, publish everything else without it.
+      # Top Operator is a separate game that shares this site: if it fails, publish everything else without it.
       # Its squad pages are cached for six days, so most runs only rebuild the page.
-      - name: Build Upstairs
+      - name: Build Top Operator
         run: |
-          timeout 900 python -m upstairs refresh --db data/footy.db || {
-            echo "::warning::Upstairs squads not refreshed - using the last saved copy"
-            git checkout -- upstairs/data/world.json
+          timeout 900 python -m top_operator refresh --db data/footy.db || {
+            echo "::warning::Top Operator squads not refreshed - using the last saved copy"
+            git checkout -- top_operator/data/world.json
           }
-          python -m upstairs build --out site || {
-            echo "::warning::Upstairs build failed - publishing without it"
-            rm -rf site/upstairs
+          python -m top_operator build --out site || {
+            echo "::warning::Top Operator build failed - publishing without it"
+            rm -rf site/top-operator
           }
 
       # open the real page in a browser before publishing: no script errors, nothing cut off
@@ -128,10 +128,10 @@ jobs:
               rm -rf site/watch site/stremio
             }
           fi
-          if [ -f site/upstairs/index.html ]; then
-            UPSTAIRS_PAGE=site/upstairs/index.html python -m pytest -q tests/test_upstairs_browser.py || {
-              echo "::warning::Upstairs failed its browser check - publishing everything else without it"
-              rm -rf site/upstairs
+          if [ -f site/top-operator/index.html ]; then
+            TOP_OPERATOR_PAGE=site/top-operator/index.html python -m pytest -q tests/test_top_operator_browser.py || {
+              echo "::warning::Top Operator failed its browser check - publishing everything else without it"
+              rm -rf site/top-operator
             }
           fi
 

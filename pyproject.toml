@@ -17,10 +17,10 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["footy*", "upstairs*"]
+include = ["footy*", "top_operator*"]
 
 [tool.setuptools.package-data]
-upstairs = ["data/*.json", "web/*", "web/js/*", "web/fonts/*"]
+top_operator = ["data/*.json", "web/*", "web/js/*", "web/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
