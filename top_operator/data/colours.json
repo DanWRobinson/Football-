@@ -1,0 +1,504 @@
+{
+"arsenal": [
+"#d50012",
+"#ffffff",
+"l"
+],
+"coventry": [
+"#59b4e8",
+"#0b2341"
+],
+"hull": [
+"#f5971d",
+"#111111",
+"s"
+],
+"man united": [
+"#c70101",
+"#111111"
+],
+"everton": [
+"#0a3a94",
+"#ffffff"
+],
+"crystal palace": [
+"#1b458f",
+"#c4122e",
+"s"
+],
+"ipswich": [
+"#1f4fa3",
+"#ffffff"
+],
+"sunderland": [
+"#e0142c",
+"#ffffff",
+"s"
+],
+"nottm forest": [
+"#cc0a10",
+"#ffffff"
+],
+"leeds": [
+"#ffffff",
+"#1d428a"
+],
+"brentford": [
+"#d20000",
+"#ffffff",
+"s"
+],
+"tottenham": [
+"#ffffff",
+"#132257"
+],
+"brighton": [
+"#0057b8",
+"#ffffff",
+"s"
+],
+"aston villa": [
+"#7a0f3c",
+"#95bfe5",
+"l"
+],
+"man city": [
+"#6cabdd",
+"#1c2c5b"
+],
+"bournemouth": [
+"#c8102e",
+"#111111",
+"s"
+],
+"newcastle": [
+"#1b1b1b",
+"#ffffff",
+"s"
+],
+"liverpool": [
+"#c8102e",
+"#f6eb61"
+],
+"fulham": [
+"#ffffff",
+"#111111"
+],
+"chelsea": [
+"#034694",
+"#ffffff"
+],
+"wolves": [
+"#fdb913",
+"#231f20"
+],
+"blackburn": [
+"#0a5bab",
+"#ffffff",
+"v"
+],
+"bolton": [
+"#ffffff",
+"#263c7e"
+],
+"preston": [
+"#ffffff",
+"#15295e"
+],
+"bristol city": [
+"#d4111b",
+"#ffffff"
+],
+"millwall": [
+"#14316b",
+"#ffffff"
+],
+"charlton": [
+"#cf1020",
+"#ffffff"
+],
+"derby": [
+"#ffffff",
+"#111111"
+],
+"middlesbrough": [
+"#d71920",
+"#ffffff"
+],
+"lincoln": [
+"#d0121c",
+"#ffffff",
+"s"
+],
+"norwich": [
+"#fff200",
+"#00a650"
+],
+"west brom": [
+"#122f67",
+"#ffffff",
+"s"
+],
+"portsmouth": [
+"#0a47a3",
+"#ffffff"
+],
+"qpr": [
+"#1d5ba4",
+"#ffffff",
+"h"
+],
+"stoke": [
+"#d7172f",
+"#ffffff",
+"s"
+],
+"swansea": [
+"#ffffff",
+"#121212"
+],
+"sheffield united": [
+"#e3151a",
+"#111111",
+"s"
+],
+"birmingham": [
+"#1a4fb5",
+"#ffffff"
+],
+"watford": [
+"#fbee23",
+"#e4181c"
+],
+"southampton": [
+"#d71920",
+"#ffffff",
+"s"
+],
+"burnley": [
+"#6c1d45",
+"#99d6ea",
+"l"
+],
+"west ham": [
+"#7a263a",
+"#1bb1e7",
+"l"
+],
+"cardiff": [
+"#0e5dab",
+"#d1202f"
+],
+"wrexham": [
+"#c8171e",
+"#ffffff"
+],
+"notts county": [
+"#1a1a1a",
+"#ffffff",
+"s"
+],
+"leicester": [
+"#0a4ea2",
+"#fdbe11"
+],
+"oxford": [
+"#f7d417",
+"#0f1e3c"
+],
+"mk dons": [
+"#ffffff",
+"#d3111c"
+],
+"reading": [
+"#0a49a6",
+"#ffffff",
+"h"
+],
+"luton": [
+"#f78f1e",
+"#002d62"
+],
+"barnsley": [
+"#d71921",
+"#ffffff"
+],
+"bromley": [
+"#ffffff",
+"#111111"
+],
+"blackpool": [
+"#f68712",
+"#ffffff"
+],
+"wycombe": [
+"#0b2a55",
+"#7fb8e6",
+"q"
+],
+"bradford": [
+"#7d1532",
+"#fdb930",
+"s"
+],
+"peterborough": [
+"#1565b8",
+"#ffffff"
+],
+"burton": [
+"#fbdb1b",
+"#111111",
+"s"
+],
+"stevenage": [
+"#d8232a",
+"#ffffff"
+],
+"cambridge": [
+"#f9b21d",
+"#111111"
+],
+"wigan": [
+"#1c56b0",
+"#ffffff",
+"s"
+],
+"huddersfield": [
+"#2f7fd0",
+"#ffffff",
+"s"
+],
+"wimbledon": [
+"#1b3f94",
+"#f9e300"
+],
+"leyton orient": [
+"#cd1f2d",
+"#ffffff"
+],
+"sheffield weds": [
+"#1f5fb4",
+"#ffffff",
+"s"
+],
+"mansfield": [
+"#f9d616",
+"#1b4aa8"
+],
+"doncaster": [
+"#d71a21",
+"#ffffff",
+"h"
+],
+"plymouth": [
+"#0a5a43",
+"#ffffff"
+],
+"stockport": [
+"#1f5ab6",
+"#ffffff"
+],
+"newport county": [
+"#f6a81c",
+"#111111"
+],
+"rochdale": [
+"#1a55a8",
+"#111111"
+],
+"oldham": [
+"#1b5cb6",
+"#ffffff"
+],
+"port vale": [
+"#ffffff",
+"#111111"
+],
+"accrington": [
+"#e01a22",
+"#ffffff"
+],
+"colchester": [
+"#1b57a6",
+"#ffffff",
+"s"
+],
+"barnet": [
+"#f7941e",
+"#111111",
+"s"
+],
+"salford": [
+"#b3101e",
+"#ffffff"
+],
+"cheltenham": [
+"#d5191f",
+"#ffffff"
+],
+"rotherham": [
+"#d9151b",
+"#ffffff",
+"l"
+],
+"chesterfield": [
+"#1c4ca0",
+"#ffffff"
+],
+"fleetwood": [
+"#d8141c",
+"#ffffff",
+"l"
+],
+"crawley": [
+"#d0111b",
+"#ffffff"
+],
+"crewe": [
+"#d4141b",
+"#ffffff"
+],
+"gillingham": [
+"#1b4fa0",
+"#111111"
+],
+"walsall": [
+"#d9141f",
+"#2a8b46"
+],
+"grimsby": [
+"#1a1a1a",
+"#ffffff",
+"s"
+],
+"exeter": [
+"#d3131a",
+"#111111",
+"s"
+],
+"northampton": [
+"#7a1a35",
+"#ffffff"
+],
+"swindon": [
+"#d3121b",
+"#ffffff"
+],
+"tranmere": [
+"#ffffff",
+"#1b4b9b"
+],
+"shrewsbury": [
+"#14489c",
+"#f6b21a"
+],
+"york": [
+"#c8102e",
+"#1b2d5b"
+],
+"bristol rvs": [
+"#1b57b0",
+"#ffffff",
+"q"
+],
+"fylde": [
+"#ffffff",
+"#1b3c78"
+],
+"wealdstone": [
+"#1a4aa0",
+"#ffffff"
+],
+"altrincham": [
+"#d01620",
+"#111111",
+"s"
+],
+"southend": [
+"#12316b",
+"#ffffff"
+],
+"boreham wood": [
+"#ffffff",
+"#111111"
+],
+"tamworth": [
+"#d7151d",
+"#ffffff"
+],
+"boston": [
+"#f2a81d",
+"#111111",
+"s"
+],
+"aldershot": [
+"#d6121e",
+"#1b458f"
+],
+"carlisle": [
+"#1b57a8",
+"#ffffff"
+],
+"worthing": [
+"#d5141c",
+"#ffffff"
+],
+"eastleigh": [
+"#1c4fa1",
+"#ffffff"
+],
+"gateshead": [
+"#ffffff",
+"#111111"
+],
+"forest green": [
+"#a2d729",
+"#111111"
+],
+"halifax": [
+"#1b5fb8",
+"#ffffff"
+],
+"harrogate": [
+"#fbdd12",
+"#111111"
+],
+"solihull": [
+"#f5cf1a",
+"#1b3f8b"
+],
+"hartlepool": [
+"#1c63b8",
+"#ffffff",
+"s"
+],
+"barrow": [
+"#1b4ea8",
+"#ffffff"
+],
+"hornchurch": [
+"#d1131b",
+"#ffffff"
+],
+"kidderminster": [
+"#d5131e",
+"#ffffff"
+],
+"scunthorpe": [
+"#7a1c3b",
+"#9fd3ee",
+"l"
+],
+"yeovil": [
+"#1a7a3e",
+"#ffffff"
+],
+"woking": [
+"#d5151d",
+"#ffffff"
+],
+"sutton": [
+"#f7b71c",
+"#5a2d1a"
+]
+}

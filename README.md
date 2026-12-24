@@ -137,6 +137,38 @@ python -m footy watch build --no-refresh   # rebuild from what's stored
 python -m footy watch doctor --days 7      # how recent videos were matched (raw titles: spoilers!)
 ```
 
+## Top Operator (the director of football game)
+
+A separate app that shares this repo and site. You run a real English club from the boardroom: sign players, hire and
+sack managers, spread fees over three seasons, and keep the owner happy. You never pick the team.
+
+- **Play it:** `https://<your-name>.github.io/<repo>/top-operator/`. It has its own icon if you add it to your home screen,
+  saves on your device, and opens without a signal once you've played it online.
+- **What's real:** clubs, divisions and strengths (from this app's ratings), and squads, ages, positions, market values,
+  managers and their usual formations (from FotMob's public pages), including a hiring list of managers currently out
+  of work. **What's invented:** owners, staff, wages, contract lengths, hidden potential and everything that happens.
+  Managers' playing styles are judgement calls, kept in `top_operator/web/js/managers.js`. The game never quotes a real person.
+- **Rivals:** `top_operator/web/js/rivals.js` lists the clubs that never deal with each other and those that rarely do.
+- **How the season is going:** Squad, then Performance. Points and goals against what the chances were worth, each part
+  of the team ranked in the division, and a mark out of 10 for every player. Marks describe results; they don't affect them.
+- **Managers:** Market, then Managers, lists every manager in the game, in work or out. Each one's file says how many
+  points he has won against what a squad that good usually gets under an average manager. The same figure is on the Club,
+  League and Performance screens.
+- **History:** Club, then History. Your seasons, managers and players, including everyone who has left. Players and
+  managers at other clubs keep a season-by-season record too.
+- **What lands on your desk:** about 95 situations. Routine business is in `desk.js` and `deals.js`, the lighter stories in
+  `stories.js`. A story rests for about three seasons before it can come back, and a few have a second part.
+- **Where it lives:** the rules are plain JavaScript in `top_operator/web/js` with no screen code outside `ui.js` and
+  `scene.js`. `top_operator/build.py` joins it all into one page.
+
+```bash
+python -m top_operator refresh           # rebuild top_operator/data/world.json (about 6 minutes the first time)
+python -m top_operator build --out site  # write site/top-operator/
+node --test tests/top_operator/*.test.mjs  # the rules, including ten-season careers
+```
+
+The Daily report builds and checks it in a browser. If anything goes wrong, the rest of the site is published without it.
+
 ## Data sources (pluggable)
 
 | Source | Cost | Gives | Leagues |
@@ -310,6 +342,7 @@ footy/pipeline.py        fetch -> reconcile names/dates -> SQLite (data/footy.db
 footy/models/            data prep, ratings, probabilities, value, backtest, form, FPL, props
 app/dashboard.py         Streamlit UI
 footy/tickets/           LFC ticket sale alerts, credit tracker, Ticket Exchange alerts (config/tickets.yaml)
+top_operator/            the director of football game (separate app, same site)
 footy/report.py          static phone/iPad page (published daily by .github/workflows/daily-report.yml)
 .devcontainer/           one-tap GitHub Codespaces setup
 tests/                   parser tests on sample payloads, model recovery tests, dashboard smoke tests
