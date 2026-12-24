@@ -1,5 +1,6 @@
 import datetime as dt
 
+import pandas as pd
 import pytest
 
 from footy import config, db, pipeline
@@ -10,11 +11,13 @@ from footy.models.ratings import fit_all
 from footy.pipeline import latest_elo
 from footy.sources.base import MatchRecord
 
+DAY = dt.date(2026, 11, 2)     # the made-up European season has no games after Christmas, so don't use the real date
+
 
 @pytest.fixture(scope="module")
 def demo(tmp_path_factory):
     path = tmp_path_factory.mktemp("eu") / "demo.db"
-    build(str(path), today=dt.date.today())
+    build(str(path), today=DAY)
     con = db.connect(path)
     frame = match_frame(con)
     return con, frame, fit_all(frame, sorted(frame.league.unique()), elo=latest_elo(con))
@@ -33,8 +36,9 @@ def test_weaker_league_detected(demo):
     assert r["UCL"].priors["nordvik"] == "elo"
 
 
-def test_european_fixtures_predicted(demo):
+def test_european_fixtures_predicted(demo, monkeypatch):
     con, frame, r = demo
+    monkeypatch.setattr(pd.Timestamp, "today", classmethod(lambda cls, tz=None: cls(DAY)))
     pred = predict.predict_fixtures(con, frame, r, 30)
     ucl = pred[pred.league == "UCL"]
     assert len(ucl) > 0 and ucl[["H", "D", "A"]].sum(axis=1).round(6).eq(1).all()
